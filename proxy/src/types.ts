@@ -1,0 +1,101 @@
+export interface Env {
+  COINGECKO_API_KEY?: string | undefined
+  COINGECKO_API_BASE_URL?: string | undefined
+  ALLOWED_ORIGINS?: string | undefined
+}
+
+export interface HealthResponse {
+  ok: true
+  service: 'wally-proxy'
+}
+
+export interface WalletHolding {
+  network: string
+  mint: string
+  tokenType: string
+  name: string
+  symbol: string
+  decimals: number
+  coingeckoCoinId: string | null
+  balanceRaw: string
+  balance: number
+  priceUsd: number
+  valueUsd: number
+  priceChange24h: number
+  liquidityUsd: number
+}
+
+export interface WalletSummaryResponse {
+  address: string
+  totalValueUsd: number
+  totalHoldings: number
+  realizedPnlUsd: number
+  unrealizedPnlUsd: number
+  holdings: WalletHolding[]
+  lastUpdatedAt: string
+  attribution: string
+}
+
+export interface TrendingPoolItem {
+  poolAddress: string
+  name: string
+  baseTokenMint: string | null
+  baseTokenSymbol: string | null
+  baseTokenName: string | null
+  baseTokenImageUrl: string | null
+  priceUsd: number
+  priceChange24h: number
+  volume24hUsd: number
+  liquidityUsd: number
+  fdvUsd: number
+  marketCapUsd: number | null
+}
+
+export interface FearAndGreedSnapshot {
+  value: number
+  label: string
+  timestamp: number | null
+}
+
+export interface MarketPulseResponse {
+  fearAndGreed: FearAndGreedSnapshot
+  trendingPools: TrendingPoolItem[]
+  updatedAt: string
+  attribution: string
+}
+
+export interface TokenHolderSummary {
+  rank: number
+  address: string
+  label: string | null
+  amount: string
+  percentage: number
+  valueUsd: number
+  explorerUrl: string | null
+}
+
+export interface TokenAuditResponse {
+  mint: string
+  name: string
+  symbol: string
+  decimals: number
+  imageUrl: string | null
+  coingeckoCoinId: string | null
+  mintAuthority: string | null
+  freezeAuthority: string | null
+  isHoneypot: boolean | 'unknown'
+  isNsfw: boolean
+  gtScore: number | null
+  gtVerified: boolean
+  holdersCount: number | null
+  top10HolderPercent: number | null
+  developerAddress: string | null
+  developerHoldingPercent: number | null
+  websites: string[]
+  twitterHandle: string | null
+  telegramHandle: string | null
+  discordUrl: string | null
+  topHolders: TokenHolderSummary[]
+  lastUpdatedAt: string | null
+  attribution: string
+}

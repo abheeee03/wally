@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/health", "destination": "/api/health" },
+    { "source": "/wallet-summary", "destination": "/api/wallet-summary" },
+    { "source": "/market-pulse", "destination": "/api/market-pulse" },
+    { "source": "/token-audit", "destination": "/api/token-audit" }
+  ]
+}

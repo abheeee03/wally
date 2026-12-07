@@ -1,0 +1,98 @@
+import type { Env } from './types'
+import type { Fetcher } from './lib/coingecko'
+import {
+  buildCorsHeaders,
+  HttpError,
+  isOriginAllowed,
+  jsonResponse,
+} from './lib/http'
+import { handleHealth } from './routes/health'
+import { handleMarketPulse } from './routes/market-pulse'
+import { handleTokenAudit } from './routes/token-audit'
+import { handleWalletSummary } from './routes/wallet-summary'
+
+function normalizePathname(pathname: string): string {
+  const withoutApiPrefix = pathname.startsWith('/api/')
+    ? pathname.slice('/api'.length)
+    : pathname === '/api'
+      ? '/'
+      : pathname
+  return withoutApiPrefix.length > 1
+    ? withoutApiPrefix.replace(/\/+$/, '')
+    : withoutApiPrefix
+}
+
+export async function handleRequest(
+  request: Request,
+  env: Env,
+  fetcher: Fetcher = fetch,
+): Promise<Response> {
+  const corsHeaders = buildCorsHeaders(request, env)
+
+  if (!isOriginAllowed(request, env)) {
+    return jsonResponse(
+      { error: 'Origin not allowed' },
+      { status: 403, corsHeaders },
+    )
+  }
+
+  if (request.method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        ...corsHeaders,
+        'Cache-Control': 'no-store',
+      },
+    })
+  }
+
+  const pathname = normalizePathname(new URL(request.url).pathname)
+
+  try {
+    if (request.method === 'GET' && pathname === '/health') {
+      return handleHealth(corsHeaders)
+    }
+
+    if (request.method === 'GET' && pathname === '/wallet-summary') {
+      return await handleWalletSummary(request, env, corsHeaders, fetcher)
+    }
+
+    if (request.method === 'GET' && pathname === '/market-pulse') {
+      return await handleMarketPulse(env, corsHeaders, fetcher)
+    }
+
+    if (request.method === 'GET' && pathname === '/token-audit') {
+      return await handleTokenAudit(request, env, corsHeaders, fetcher)
+    }
+
+    if (
+      pathname === '/health' ||
+      pathname === '/wallet-summary' ||
+      pathname === '/market-pulse' ||
+      pathname === '/token-audit'
+    ) {
+      return jsonResponse(
+        { error: `Method ${request.method} not allowed` },
+        { status: 405, corsHeaders },
+      )
+    }
+
+    return jsonResponse(
+      { error: 'Not found' },
+      { status: 404, corsHeaders },
+    )
+  } catch (err) {
+    if (err instanceof HttpError) {
+      return jsonResponse(
+        { error: err.message },
+        { status: err.status, corsHeaders },
+      )
+    }
+
+    console.error('Unhandled proxy error:', err)
+    return jsonResponse(
+      { error: 'Internal proxy error' },
+      { status: 500, corsHeaders },
+    )
+  }
+}
