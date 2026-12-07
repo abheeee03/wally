@@ -1,6 +1,6 @@
-import type { Env } from '../types'
-import { withTtlCache } from './cache'
-import { HttpError } from './http'
+import type { Env } from '../types.js'
+import { withTtlCache } from './cache.js'
+import { HttpError } from './http.js'
 
 const DEFAULT_COINGECKO_BASE_URL = 'https://pro-api.coingecko.com/api/v3'
 

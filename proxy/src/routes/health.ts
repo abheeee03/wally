@@ -1,5 +1,5 @@
-import type { HealthResponse } from '../types'
-import { jsonResponse } from '../lib/http'
+import type { HealthResponse } from '../types.js'
+import { jsonResponse } from '../lib/http.js'
 
 export function handleHealth(corsHeaders: Record<string, string>): Response {
   const body: HealthResponse = {

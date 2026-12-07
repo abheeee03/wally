@@ -1,15 +1,15 @@
-import type { Env } from './types'
-import type { Fetcher } from './lib/coingecko'
+import type { Env } from './types.js'
+import type { Fetcher } from './lib/coingecko.js'
 import {
   buildCorsHeaders,
   HttpError,
   isOriginAllowed,
   jsonResponse,
-} from './lib/http'
-import { handleHealth } from './routes/health'
-import { handleMarketPulse } from './routes/market-pulse'
-import { handleTokenAudit } from './routes/token-audit'
-import { handleWalletSummary } from './routes/wallet-summary'
+} from './lib/http.js'
+import { handleHealth } from './routes/health.js'
+import { handleMarketPulse } from './routes/market-pulse.js'
+import { handleTokenAudit } from './routes/token-audit.js'
+import { handleWalletSummary } from './routes/wallet-summary.js'
 
 function normalizePathname(pathname: string): string {
   const withoutApiPrefix = pathname.startsWith('/api/')

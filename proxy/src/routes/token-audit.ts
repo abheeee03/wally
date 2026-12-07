@@ -1,7 +1,7 @@
-import type { Env, TokenAuditResponse, TokenHolderSummary } from '../types'
-import { fetchTokenInfo, fetchTopHolders, type Fetcher } from '../lib/coingecko'
-import { jsonResponse, toFiniteNumber } from '../lib/http'
-import { parseSolanaAddress } from '../lib/solana'
+import type { Env, TokenAuditResponse, TokenHolderSummary } from '../types.js'
+import { fetchTokenInfo, fetchTopHolders, type Fetcher } from '../lib/coingecko.js'
+import { jsonResponse, toFiniteNumber } from '../lib/http.js'
+import { parseSolanaAddress } from '../lib/solana.js'
 
 function normalizeHoneypot(value: boolean | string | null | undefined): boolean | 'unknown' {
   if (typeof value === 'boolean') return value

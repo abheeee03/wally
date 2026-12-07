@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
 
-import { handleRequest } from './handler'
-import { getEnvFromProcess } from './lib/http'
+import { handleRequest } from './handler.js'
+import { getEnvFromProcess } from './lib/http.js'
 
 function loadLocalEnvFile(): void {
   const candidates = ['.env.local', '.env']

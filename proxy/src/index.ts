@@ -1,3 +1,3 @@
-export { handleRequest } from './handler'
-export { clearCache } from './lib/cache'
-export * from './types'
+export { handleRequest } from './handler.js'
+export { clearCache } from './lib/cache.js'
+export * from './types.js'

@@ -1,7 +1,7 @@
-import type { Env, WalletHolding, WalletSummaryResponse } from '../types'
-import { fetchWalletBalances, fetchWalletPnl, type Fetcher } from '../lib/coingecko'
-import { jsonResponse, toFiniteNumber } from '../lib/http'
-import { parseSolanaAddress } from '../lib/solana'
+import type { Env, WalletHolding, WalletSummaryResponse } from '../types.js'
+import { fetchWalletBalances, fetchWalletPnl, type Fetcher } from '../lib/coingecko.js'
+import { jsonResponse, toFiniteNumber } from '../lib/http.js'
+import { parseSolanaAddress } from '../lib/solana.js'
 
 function computeBalance(balance: string | null, balanceRaw: string, decimals: number): number {
   if (balance !== null && balance !== undefined) {

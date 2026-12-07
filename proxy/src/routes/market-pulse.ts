@@ -1,6 +1,6 @@
-import type { Env, FearAndGreedSnapshot, MarketPulseResponse, TrendingPoolItem } from '../types'
-import { fetchFearAndGreedChart, fetchTrendingPools, type Fetcher } from '../lib/coingecko'
-import { jsonResponse, toFiniteNumber } from '../lib/http'
+import type { Env, FearAndGreedSnapshot, MarketPulseResponse, TrendingPoolItem } from '../types.js'
+import { fetchFearAndGreedChart, fetchTrendingPools, type Fetcher } from '../lib/coingecko.js'
+import { jsonResponse, toFiniteNumber } from '../lib/http.js'
 
 const DEFAULT_FEAR_AND_GREED: FearAndGreedSnapshot = {
   value: 50,

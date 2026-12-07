@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { clearCache } from '../src/lib/cache'
-import { parseSolanaAddress } from '../src/lib/solana'
-import { handleRequest } from '../src/handler'
-import type { Env } from '../src/types'
+import { clearCache } from '../src/lib/cache.js'
+import { parseSolanaAddress } from '../src/lib/solana.js'
+import { handleRequest } from '../src/handler.js'
+import type { Env } from '../src/types.js'
 
 const VALID_WALLET = 'So11111111111111111111111111111111111111112'
 const VALID_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
