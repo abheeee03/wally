@@ -121,7 +121,7 @@ export default function ReclaimScreen() {
       {!account ? (
         <Card className="gap-4 p-5">
           <Text className="text-lg font-bold text-foreground">Connect Wallet to Reclaim Rent</Text>
-          <Text className="text-sm text-muted">
+          <Text className="font-normal text-sm text-muted">
             Rent scanning and CloseAccount transactions require signing with your connected mobile wallet.
           </Text>
           <WalletUiConnectButton connect={connect} size="lg">
@@ -131,7 +131,7 @@ export default function ReclaimScreen() {
       ) : rentScanQuery.isLoading ? (
         <View className="items-center gap-3 py-12">
           <ActivityIndicator color={tintColor} size="large" />
-          <Text className="text-sm text-muted">Scanning SPL & Token-2022 accounts...</Text>
+          <Text className="font-normal text-sm text-muted">Scanning SPL & Token-2022 accounts...</Text>
         </View>
       ) : (
         <View className="gap-5">
@@ -145,7 +145,7 @@ export default function ReclaimScreen() {
 
             {emptyAccounts.length > 0 ? (
               <>
-                <Text className="text-sm text-muted">
+                <Text className="font-normal text-sm text-muted">
                   {`Found ${emptyAccounts.length} empty token account${emptyAccounts.length === 1 ? '' : 's'} locking ${reclaimableSol.toFixed(4)} SOL across ${batchCount} batch tx.`}
                 </Text>
                 <Button isDisabled={isSubmitting} onPress={() => void handleReclaim()}>
@@ -156,7 +156,7 @@ export default function ReclaimScreen() {
               </>
             ) : (
               <>
-                <Text className="text-sm text-muted">
+                <Text className="font-normal text-sm text-muted">
                   Wallet spotless! 0 trapped accounts. Send a lightweight Daily Caretaker Check-In Memo tx to verify
                   signing end-to-end.
                 </Text>
@@ -174,7 +174,7 @@ export default function ReclaimScreen() {
                 <Card className="flex-row items-center justify-between p-3.5" key={item.address}>
                   <View className="gap-0.5">
                     <Text className="text-sm font-semibold text-foreground">{ellipsify(item.address)}</Text>
-                    <Text className="text-xs text-muted">{`Mint: ${ellipsify(item.mint)}`}</Text>
+                    <Text className="font-normal text-xs text-muted">{`Mint: ${ellipsify(item.mint)}`}</Text>
                   </View>
                   <Chip color="default" size="sm" variant="soft">
                     {item.isToken2022 ? 'Token-2022' : 'SPL'}
@@ -186,7 +186,7 @@ export default function ReclaimScreen() {
 
           <Card className="gap-2 p-4">
             <Text className="text-sm font-bold text-foreground">CoinGecko Dust Classification</Text>
-            <Text className="text-xs text-muted">
+            <Text className="font-normal text-xs text-muted">
               {`Dead zero-liquidity dust (<$500 liq): ${evaluation.deadDustHoldings.length} · Salvageable micro-bags: ${evaluation.salvageableDustHoldings.length}`}
             </Text>
           </Card>

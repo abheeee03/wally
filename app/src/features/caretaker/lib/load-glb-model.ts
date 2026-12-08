@@ -1,0 +1,196 @@
+import { Asset } from 'expo-asset'
+import { File } from 'expo-file-system'
+import { decode as decodePng } from 'fast-png'
+import * as THREE from 'three'
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
+
+import WALLY_MODEL_ASSET from '@/assets/models/wally.glb'
+
+function toRgbaBuffer(
+  rawData: Uint8Array | Uint8ClampedArray | Uint16Array,
+  width: number,
+  height: number,
+  channels: number,
+): Uint8Array {
+  const pixelCount = width * height
+  const rgba = new Uint8Array(pixelCount * 4)
+
+  if (channels === 4) {
+    rgba.set(rawData instanceof Uint8Array ? rawData : new Uint8Array(rawData))
+    return rgba
+  }
+
+  for (let i = 0; i < pixelCount; i++) {
+    const outIdx = i * 4
+    if (channels === 3) {
+      const inIdx = i * 3
+      rgba[outIdx] = rawData[inIdx] ?? 0
+      rgba[outIdx + 1] = rawData[inIdx + 1] ?? 0
+      rgba[outIdx + 2] = rawData[inIdx + 2] ?? 0
+      rgba[outIdx + 3] = 255
+    } else if (channels === 2) {
+      const inIdx = i * 2
+      const g = rawData[inIdx] ?? 0
+      rgba[outIdx] = g
+      rgba[outIdx + 1] = g
+      rgba[outIdx + 2] = g
+      rgba[outIdx + 3] = rawData[inIdx + 1] ?? 255
+    } else {
+      const g = rawData[i] ?? 0
+      rgba[outIdx] = g
+      rgba[outIdx + 1] = g
+      rgba[outIdx + 2] = g
+      rgba[outIdx + 3] = 255
+    }
+  }
+
+  return rgba
+}
+
+async function readAssetArrayBuffer(asset: Asset): Promise<ArrayBuffer> {
+  await asset.downloadAsync()
+  const localUri = asset.localUri
+
+  if (localUri?.startsWith('file://')) {
+    const bytes = await new File(localUri).bytes()
+    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+  }
+
+  const uri = localUri ?? asset.uri
+  if (!uri) {
+    throw new Error('Could not resolve URI for wally.glb')
+  }
+
+  const response = await fetch(uri)
+  if (!response.ok) {
+    throw new Error(`Failed to read GLB asset (${response.status})`)
+  }
+  return response.arrayBuffer()
+}
+
+const WEBGL_FILTERS: Record<number, THREE.MagnificationTextureFilter | THREE.MinificationTextureFilter> = {
+  9728: THREE.NearestFilter,
+  9729: THREE.LinearFilter,
+  9984: THREE.NearestMipmapNearestFilter,
+  9985: THREE.LinearMipmapNearestFilter,
+  9986: THREE.NearestMipmapLinearFilter,
+  9987: THREE.LinearMipmapLinearFilter,
+}
+
+const WEBGL_WRAPPINGS: Record<number, THREE.Wrapping> = {
+  33071: THREE.ClampToEdgeWrapping,
+  33648: THREE.MirroredRepeatWrapping,
+  10497: THREE.RepeatWrapping,
+}
+
+function createRnGltfLoader(): GLTFLoader {
+  const loader = new GLTFLoader()
+
+  loader.register((parser) => ({
+    name: 'RN_EMBEDDED_PNG_TEXTURE',
+    loadTexture(textureIndex: number) {
+      const json = parser.json as {
+        textures?: { source?: number; sampler?: number; name?: string }[]
+        images?: { bufferView?: number; mimeType?: string; name?: string }[]
+        samplers?: {
+          magFilter?: number
+          minFilter?: number
+          wrapS?: number
+          wrapT?: number
+        }[]
+      }
+
+      const textureDef = json.textures?.[textureIndex]
+      const sourceIndex = textureDef?.source
+      if (sourceIndex === undefined) return null
+
+      const sourceDef = json.images?.[sourceIndex]
+      if (!sourceDef || sourceDef.bufferView === undefined || sourceDef.mimeType !== 'image/png') {
+        return null
+      }
+
+      return parser.getDependency('bufferView', sourceDef.bufferView).then((bufferView: ArrayBuffer) => {
+        const png = decodePng(new Uint8Array(bufferView))
+        const rgba = toRgbaBuffer(png.data, png.width, png.height, png.channels)
+
+        const texture = new THREE.DataTexture(rgba, png.width, png.height, THREE.RGBAFormat)
+        texture.flipY = false
+        texture.name = textureDef?.name || sourceDef.name || ''
+        texture.colorSpace = THREE.SRGBColorSpace
+
+        const sampler = textureDef?.sampler !== undefined ? json.samplers?.[textureDef.sampler] : undefined
+        texture.magFilter =
+          ((sampler?.magFilter !== undefined
+            ? WEBGL_FILTERS[sampler.magFilter]
+            : undefined) as THREE.MagnificationTextureFilter) ?? THREE.LinearFilter
+        texture.minFilter =
+          (sampler?.minFilter !== undefined ? WEBGL_FILTERS[sampler.minFilter] : undefined) ??
+          THREE.LinearMipmapLinearFilter
+        texture.wrapS =
+          (sampler?.wrapS !== undefined ? WEBGL_WRAPPINGS[sampler.wrapS] : undefined) ?? THREE.RepeatWrapping
+        texture.wrapT =
+          (sampler?.wrapT !== undefined ? WEBGL_WRAPPINGS[sampler.wrapT] : undefined) ?? THREE.RepeatWrapping
+        texture.generateMipmaps = texture.minFilter !== THREE.NearestFilter && texture.minFilter !== THREE.LinearFilter
+        texture.needsUpdate = true
+
+        parser.associations.set(texture, { textures: textureIndex })
+        return texture
+      })
+    },
+  }))
+
+  return loader
+}
+
+export interface LoadedWallyModel {
+  gltf: GLTF
+  pivot: THREE.Group
+  clipsByName: Map<string, THREE.AnimationClip>
+  mouthNode: THREE.Object3D | null
+  tearLeftNode: THREE.Object3D | null
+  tearRightNode: THREE.Object3D | null
+}
+
+export async function loadWallyGlbModel(): Promise<LoadedWallyModel> {
+  const asset = Asset.fromModule(WALLY_MODEL_ASSET)
+  const arrayBuffer = await readAssetArrayBuffer(asset)
+  const loader = createRnGltfLoader()
+  const gltf = await loader.parseAsync(arrayBuffer, '')
+
+  // Auto-center and normalize scale so Wally fills the viewport cleanly
+  const box = new THREE.Box3().setFromObject(gltf.scene)
+  const size = box.getSize(new THREE.Vector3())
+  const center = box.getCenter(new THREE.Vector3())
+  const maxDim = Math.max(size.x, size.y, size.z, 0.001)
+  const scale = 2.05 / maxDim
+
+  gltf.scene.scale.setScalar(scale)
+  gltf.scene.position.set(-center.x * scale, -center.y * scale, -center.z * scale)
+
+  const pivot = new THREE.Group()
+  pivot.add(gltf.scene)
+
+  const clipsByName = new Map<string, THREE.AnimationClip>()
+  for (const clip of gltf.animations) {
+    clipsByName.set(clip.name, clip)
+  }
+
+  const mouthNode = gltf.scene.getObjectByName('Bot_Mouth') ?? null
+  const tearLeftNode = gltf.scene.getObjectByName('Bot_Tear_L') ?? null
+  const tearRightNode = gltf.scene.getObjectByName('Bot_Tear_R') ?? null
+
+  if (mouthNode) {
+    mouthNode.scale.set(0, 0, 0)
+    mouthNode.visible = false
+  }
+  if (tearLeftNode) {
+    tearLeftNode.scale.set(0, 0, 0)
+    tearLeftNode.visible = false
+  }
+  if (tearRightNode) {
+    tearRightNode.scale.set(0, 0, 0)
+    tearRightNode.visible = false
+  }
+
+  return { gltf, pivot, clipsByName, mouthNode, tearLeftNode, tearRightNode }
+}

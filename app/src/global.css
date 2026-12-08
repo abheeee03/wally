@@ -3,3 +3,48 @@
 
 @import 'heroui-native/styles';
 @source '../node_modules/heroui-native/lib';
+
+@theme {
+  --font-sans: 'Manrope_400Regular';
+}
+
+@utility font-extralight {
+  font-family: 'Manrope_200ExtraLight';
+  font-weight: normal;
+}
+
+@utility font-light {
+  font-family: 'Manrope_300Light';
+  font-weight: normal;
+}
+
+@utility font-normal {
+  font-family: 'Manrope_400Regular';
+  font-weight: normal;
+}
+
+@utility font-medium {
+  font-family: 'Manrope_500Medium';
+  font-weight: normal;
+}
+
+@utility font-semibold {
+  font-family: 'Manrope_600SemiBold';
+  font-weight: normal;
+}
+
+@utility font-bold {
+  font-family: 'Manrope_700Bold';
+  font-weight: normal;
+}
+
+@utility font-extrabold {
+  font-family: 'Manrope_800ExtraBold';
+  font-weight: normal;
+}
+
+@layer components {
+  .card__description {
+    @apply font-normal;
+  }
+}

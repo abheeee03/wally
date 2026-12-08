@@ -74,14 +74,14 @@ export default function PortfolioScreen() {
     <ShellUiPage>
       {!readAddress ? (
         <Card className="p-5">
-          <Text className="text-sm text-muted">
+          <Text className="font-normal text-sm text-muted">
             Connect a wallet or enable Preview Active Trench Wallet in Settings to inspect portfolio health.
           </Text>
         </Card>
       ) : walletSummaryQuery.isLoading ? (
         <View className="items-center gap-3 py-12">
           <ActivityIndicator color={tintColor} size="large" />
-          <Text className="text-sm text-muted">Loading CoinGecko portfolio & pool liquidity...</Text>
+          <Text className="font-normal text-sm text-muted">Loading CoinGecko portfolio & pool liquidity...</Text>
         </View>
       ) : walletSummaryQuery.error ? (
         <Card className="gap-3 p-5">
@@ -97,7 +97,7 @@ export default function PortfolioScreen() {
           <Card className="gap-3 p-5">
             <View className="flex-row items-center justify-between">
               <View className="gap-0.5">
-                <Text className="text-xs text-muted">Total Portfolio</Text>
+                <Text className="font-normal text-xs text-muted">Total Portfolio</Text>
                 <Text className="text-2xl font-bold text-foreground">
                   {`$${(walletSummaryQuery.data?.totalValueUsd ?? 0).toFixed(2)}`}
                 </Text>
@@ -109,13 +109,13 @@ export default function PortfolioScreen() {
 
             <View className="flex-row gap-6">
               <View>
-                <Text className="text-xs text-muted">Realized PnL</Text>
+                <Text className="font-normal text-xs text-muted">Realized PnL</Text>
                 <Text className="text-sm font-semibold text-foreground">
                   {`$${(walletSummaryQuery.data?.realizedPnlUsd ?? 0).toFixed(2)}`}
                 </Text>
               </View>
               <View>
-                <Text className="text-xs text-muted">Unrealized PnL</Text>
+                <Text className="font-normal text-xs text-muted">Unrealized PnL</Text>
                 <Text className="text-sm font-semibold text-foreground">
                   {`$${(walletSummaryQuery.data?.unrealizedPnlUsd ?? 0).toFixed(2)}`}
                 </Text>
@@ -140,7 +140,7 @@ export default function PortfolioScreen() {
 
             {sortedHoldings.length === 0 ? (
               <Card className="p-5">
-                <Text className="text-sm text-muted">No SPL or native SOL balances found.</Text>
+                <Text className="font-normal text-sm text-muted">No SPL or native SOL balances found.</Text>
               </Card>
             ) : (
               sortedHoldings.map((holding: WalletHolding) => {
@@ -166,7 +166,7 @@ export default function PortfolioScreen() {
                             {tierMeta.label}
                           </Chip>
                         </View>
-                        <Text className="text-xs text-muted" numberOfLines={1}>
+                        <Text className="font-normal text-xs text-muted" numberOfLines={1}>
                           {`${holding.name} · ${formatLiquidity(holding.liquidityUsd)}`}
                         </Text>
                       </View>
@@ -174,7 +174,7 @@ export default function PortfolioScreen() {
                       <View className="items-end gap-0.5">
                         <Text className="text-base font-bold text-foreground">{`$${holding.valueUsd.toFixed(2)}`}</Text>
                         <Text
-                          className={`text-xs ${
+                          className={`font-normal text-xs ${
                             holding.priceChange24h >= 0
                               ? 'text-green-600 dark:text-green-400'
                               : 'text-red-600 dark:text-red-400'

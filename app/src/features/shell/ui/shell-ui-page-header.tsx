@@ -18,7 +18,7 @@ export function ShellUiPageHeader({
         <Text className="flex-1 text-3xl font-semibold text-neutral-900 dark:text-white">{title}</Text>
       </View>
       {typeof description === 'string' ? (
-        <Text className="text-base leading-6 text-neutral-600 dark:text-neutral-300">{description}</Text>
+        <Text className="font-normal text-base leading-6 text-neutral-600 dark:text-neutral-300">{description}</Text>
       ) : (
         description
       )}
@@ -40,7 +40,7 @@ export function ShellUiHeaderTitle({
   return (
     <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
       <Ionicons color={tintColor} name={icon} size={22} />
-      <Text style={{ color: foregroundColor, fontSize: 20, fontWeight: '600' }}>{title}</Text>
+      <Text style={{ color: foregroundColor, fontFamily: 'Manrope_600SemiBold', fontSize: 20 }}>{title}</Text>
     </View>
   )
 }

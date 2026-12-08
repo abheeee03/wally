@@ -55,7 +55,7 @@ export function SettingsFeatureEntry() {
         </Link>
         <ShellUiThemeSwitcher />
       </View>
-      <Text className="w-full py-3 text-center text-muted">{`${appName} v${appVersion}`}</Text>
+      <Text className="font-normal w-full py-3 text-center text-muted">{`${appName} v${appVersion}`}</Text>
     </ShellUiPage>
   )
 }

@@ -115,7 +115,7 @@ export function CaretakerMoodCard({
             </Pressable>
           ) : null}
         </View>
-        <Text className="text-sm leading-relaxed text-muted">{message}</Text>
+        <Text className="font-normal text-sm leading-relaxed text-muted">{message}</Text>
       </View>
 
       {moodResult.ctaLabel && onPressCta ? (

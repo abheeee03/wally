@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import { classifyHoldingTier, evaluateWalletHealth } from '@/features/caretaker/health-engine'
 import { buildDialogueChipReply, resolveCaretakerMood } from '@/features/caretaker/mood-mapper'
+import {
+  pickReactionAnimation,
+  resolveWallyAnimation,
+  shouldShowMouth,
+  shouldShowTears,
+} from '@/features/caretaker/wally-animation'
 import type { RentScanResult } from '@/features/caretaker/types'
 import type { MarketPulseResponse, WalletHolding, WalletSummaryResponse } from '@/services/proxy-client'
 
@@ -255,5 +261,54 @@ describe('health-engine & mood-mapper', () => {
     const chipReply = buildDialogueChipReply('market_pulse', wallet, EMPTY_RENT, fearPulse, evalRes)
     expect(chipReply.message).toContain('15/100')
     expect(chipReply.message).toContain('WIF / SOL')
+  })
+
+  it('maps moods, scanning state, and dialogue chips to wally.glb animations', () => {
+    expect(
+      resolveWallyAnimation({ mood: 'celebrating', healthScore: 100, isScanningOrLoading: true, activeChip: null }),
+    ).toBe('Wave')
+    expect(
+      resolveWallyAnimation({ mood: 'happy', healthScore: 100, isScanningOrLoading: true, activeChip: null }),
+    ).toBe('Idle')
+    expect(
+      resolveWallyAnimation({
+        mood: 'happy',
+        healthScore: 100,
+        isScanningOrLoading: true,
+        activeChip: 'scan_rent',
+      }),
+    ).toBe('Walk')
+    expect(
+      resolveWallyAnimation({ mood: 'worried', healthScore: 30, isScanningOrLoading: false, activeChip: null }),
+    ).toBe('Angry')
+    expect(
+      resolveWallyAnimation({ mood: 'worried', healthScore: 55, isScanningOrLoading: false, activeChip: null }),
+    ).toBe('Sad')
+    expect(
+      resolveWallyAnimation({ mood: 'alert', healthScore: 90, isScanningOrLoading: false, activeChip: null }),
+    ).toBe('Surprised')
+    expect(
+      resolveWallyAnimation({ mood: 'sleeping', healthScore: 100, isScanningOrLoading: false, activeChip: null }),
+    ).toBe('Sleep')
+    expect(
+      resolveWallyAnimation({ mood: 'happy', healthScore: 100, isScanningOrLoading: false, activeChip: null }),
+    ).toBe('Happy')
+    expect(
+      resolveWallyAnimation({
+        mood: 'happy',
+        healthScore: 100,
+        isScanningOrLoading: false,
+        activeChip: 'scan_rent',
+        hasRentClaimable: true,
+      }),
+    ).toBe('Surprised')
+    expect(pickReactionAnimation(1)).toBe('Wave')
+    expect(shouldShowMouth('Idle')).toBe(false)
+    expect(shouldShowMouth('Sleep')).toBe(false)
+    expect(shouldShowMouth('Happy')).toBe(true)
+    expect(shouldShowMouth('Surprised')).toBe(true)
+    expect(shouldShowTears('Idle')).toBe(false)
+    expect(shouldShowTears('Surprised')).toBe(false)
+    expect(shouldShowTears('Sad')).toBe(true)
   })
 })

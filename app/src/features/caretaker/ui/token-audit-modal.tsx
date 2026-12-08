@@ -12,7 +12,7 @@ import { ellipsify } from '@/features/wallet/util/ellipsify'
 function AuditRow({ label, value }: { label: string; value: string }) {
   return (
     <View className="flex-row items-center justify-between border-b border-neutral-200 py-2.5 dark:border-neutral-800">
-      <Text className="text-sm text-muted">{label}</Text>
+      <Text className="font-normal text-sm text-muted">{label}</Text>
       <Text className="text-sm font-semibold text-foreground">{value}</Text>
     </View>
   )
@@ -38,7 +38,7 @@ export function TokenAuditModal({ mint, onClose }: { mint: string | null; onClos
           {isLoading ? (
             <View className="items-center gap-3 py-10">
               <ActivityIndicator color={tintColor} size="large" />
-              <Text className="text-sm text-muted">Fetching CoinGecko token security & holders...</Text>
+              <Text className="font-normal text-sm text-muted">Fetching CoinGecko token security & holders...</Text>
             </View>
           ) : error ? (
             <Card className="gap-3 p-4">
@@ -89,7 +89,7 @@ export function TokenAuditModal({ mint, onClose }: { mint: string | null; onClos
                   <Card className="gap-2 p-3">
                     {data.topHolders.slice(0, 5).map((holder) => (
                       <View className="flex-row items-center justify-between" key={holder.address}>
-                        <Text className="text-xs text-muted">
+                        <Text className="font-normal text-xs text-muted">
                           {`#${holder.rank} ${holder.label ?? ellipsify(holder.address)}`}
                         </Text>
                         <Text className="text-xs font-semibold text-foreground">
