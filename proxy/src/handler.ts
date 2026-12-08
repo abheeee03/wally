@@ -8,6 +8,7 @@ import {
 } from './lib/http.js'
 import { handleHealth } from './routes/health.js'
 import { handleMarketPulse } from './routes/market-pulse.js'
+import { handleNews } from './routes/news.js'
 import { handleTokenAudit } from './routes/token-audit.js'
 import { handleWalletSummary } from './routes/wallet-summary.js'
 
@@ -61,6 +62,10 @@ export async function handleRequest(
       return await handleMarketPulse(env, corsHeaders, fetcher)
     }
 
+    if (request.method === 'GET' && pathname === '/news') {
+      return await handleNews(request, env, corsHeaders, fetcher)
+    }
+
     if (request.method === 'GET' && pathname === '/token-audit') {
       return await handleTokenAudit(request, env, corsHeaders, fetcher)
     }
@@ -69,6 +74,7 @@ export async function handleRequest(
       pathname === '/health' ||
       pathname === '/wallet-summary' ||
       pathname === '/market-pulse' ||
+      pathname === '/news' ||
       pathname === '/token-audit'
     ) {
       return jsonResponse(

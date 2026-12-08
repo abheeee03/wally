@@ -94,6 +94,23 @@ export interface TokenAuditResponse {
   attribution: string
 }
 
+export interface CryptoNewsItem {
+  title: string
+  url: string
+  imageUrl: string | null
+  author: string | null
+  postedAt: string
+  type: 'news' | 'guide'
+  sourceName: string
+  relatedCoinIds: string[]
+}
+
+export interface NewsResponse {
+  articles: CryptoNewsItem[]
+  updatedAt: string
+  attribution: string
+}
+
 export function getProxyBaseUrl(): string {
   const url = process.env.EXPO_PUBLIC_PROXY_URL?.trim()
   if (!url) {
@@ -142,4 +159,19 @@ export function fetchMarketPulse(signal?: AbortSignal): Promise<MarketPulseRespo
 
 export function fetchTokenAudit(mint: string, signal?: AbortSignal): Promise<TokenAuditResponse> {
   return fetchProxyJson<TokenAuditResponse>(`/token-audit?mint=${encodeURIComponent(mint)}`, signal)
+}
+
+export function fetchCryptoNews(
+  options?: { coinId?: string | null; perPage?: number },
+  signal?: AbortSignal,
+): Promise<NewsResponse> {
+  const params = new URLSearchParams()
+  if (options?.perPage) {
+    params.set('per_page', String(options.perPage))
+  }
+  if (options?.coinId) {
+    params.set('coin_id', options.coinId)
+  }
+  const qs = params.toString()
+  return fetchProxyJson<NewsResponse>(qs ? `/news?${qs}` : '/news', signal)
 }

@@ -1,6 +1,7 @@
 import Constants from 'expo-constants'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useStore } from '@nanostores/react'
+import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Link } from 'expo-router'
 import { Card } from 'heroui-native/card'
 import { Chip } from 'heroui-native/chip'
@@ -11,9 +12,11 @@ import { useTheme } from '@/features/shell/data-access/use-theme'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { ShellUiThemeSwitcher } from '@/features/shell/ui/shell-ui-theme-switcher'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
+import { WalletFeatureAccount } from '@/features/wallet/wallet-feature-account'
 import packageJson from '../../../package.json'
 
 export function SettingsFeatureEntry() {
+  const wallet = useMobileWallet()
   const { tintColor } = useTheme()
   const isDemoEnabled = useStore($demoWalletEnabled)
   const appName = Constants.expoConfig?.name ?? 'Wally'
@@ -22,6 +25,7 @@ export function SettingsFeatureEntry() {
   return (
     <ShellUiPage contentClassName="flex-1 justify-between gap-0">
       <View className="gap-6">
+        {wallet.account ? <WalletFeatureAccount account={wallet.account} disconnect={wallet.disconnect} /> : null}
         <Card className="gap-2 p-5">
           <View className="flex-row items-center justify-between gap-2">
             <View className="flex-1 flex-row items-center gap-2">

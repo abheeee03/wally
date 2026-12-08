@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { scanEmptyTokenAccounts } from '@/features/rent/scan-accounts'
-import { fetchMarketPulse, fetchTokenAudit, fetchWalletSummary } from '@/services/proxy-client'
+import { fetchCryptoNews, fetchMarketPulse, fetchTokenAudit, fetchWalletSummary } from '@/services/proxy-client'
 
 export function useWalletSummary(address: string | null) {
   return useQuery({
@@ -18,6 +18,14 @@ export function useMarketPulse() {
     queryKey: ['wally-market-pulse'],
     queryFn: ({ signal }) => fetchMarketPulse(signal),
     staleTime: 60_000,
+  })
+}
+
+export function useCryptoNews(coinId?: string | null, perPage = 8) {
+  return useQuery({
+    queryKey: ['wally-crypto-news', coinId ?? 'all', perPage],
+    queryFn: ({ signal }) => fetchCryptoNews({ coinId, perPage }, signal),
+    staleTime: 120_000,
   })
 }
 

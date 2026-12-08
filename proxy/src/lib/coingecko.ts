@@ -101,6 +101,17 @@ export interface RawFearAndGreedChartResponse {
   fear_and_greed: Array<[number, number, string]>
 }
 
+export interface RawNewsArticle {
+  title: string
+  url: string
+  image?: string | null
+  author?: string | null
+  posted_at: string
+  type?: string | null
+  source_name?: string | null
+  related_coin_ids?: string[]
+}
+
 export interface RawTokenInfoResponse {
   data: {
     id: string
@@ -304,6 +315,32 @@ export async function fetchTokenInfo(
         env,
         fetcher,
       ),
+  )
+  return data
+}
+
+export async function fetchCryptoNews(
+  options: {
+    coinId?: string | null
+    page?: number
+    perPage?: number
+    env: Env
+    fetcher?: Fetcher
+  },
+): Promise<RawNewsArticle[]> {
+  const { coinId, page = 1, perPage = 10, env, fetcher = fetch } = options
+  const params = new URLSearchParams({
+    language: 'en',
+    page: String(page),
+    per_page: String(perPage),
+  })
+  if (coinId) {
+    params.set('coin_id', coinId)
+  }
+
+  const cacheKey = `cg/news/${coinId ?? 'all'}/${page}/${perPage}`
+  const { data } = await withTtlCache<RawNewsArticle[]>(cacheKey, 120, () =>
+    fetchCoinGeckoJson<RawNewsArticle[]>(`/news?${params.toString()}`, env, fetcher),
   )
   return data
 }

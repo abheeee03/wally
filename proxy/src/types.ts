@@ -99,3 +99,20 @@ export interface TokenAuditResponse {
   lastUpdatedAt: string | null
   attribution: string
 }
+
+export interface CryptoNewsItem {
+  title: string
+  url: string
+  imageUrl: string | null
+  author: string | null
+  postedAt: string
+  type: 'news' | 'guide'
+  sourceName: string
+  relatedCoinIds: string[]
+}
+
+export interface NewsResponse {
+  articles: CryptoNewsItem[]
+  updatedAt: string
+  attribution: string
+}

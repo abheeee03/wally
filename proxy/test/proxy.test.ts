@@ -419,4 +419,49 @@ describe('wally-proxy', () => {
     )
     expect(notFound.status).toBe(404)
   })
+
+  it('GET /news normalizes CoinGecko news articles and forwards coin_id filter', async () => {
+    const fetcher = vi.fn<typeof fetch>(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      const headers = new Headers(init?.headers)
+      expect(headers.get('x-cg-pro-api-key')).toBe('cg-test-analyst-key')
+      expect(url).toContain('/news?')
+      expect(url).toContain('coin_id=solana')
+      expect(url).toContain('per_page=5')
+
+      return new Response(
+        JSON.stringify([
+          {
+            title: 'Solana DEX Volume Hits Monthly High',
+            url: 'https://www.coingecko.com/en/news/solana-dex-volume',
+            image: 'https://assets.coingecko.com/articles/images/1/large/test.png',
+            author: 'CoinGecko Team',
+            posted_at: '2026-12-08T14:00:00Z',
+            type: 'news',
+            source_name: 'CoinGecko',
+            related_coin_ids: ['solana'],
+          },
+        ]),
+        { status: 200 },
+      )
+    })
+
+    const res = await handleRequest(
+      new Request('https://proxy.test/news?coin_id=solana&per_page=5'),
+      baseEnv,
+      fetcher,
+    )
+    expect(res.status).toBe(200)
+    expect(res.headers.get('Cache-Control')).toContain('s-maxage=120')
+
+    const json = (await res.json()) as { articles: Array<Record<string, unknown>>; attribution: string }
+    expect(json.attribution).toBe('Powered by CoinGecko')
+    expect(json.articles).toHaveLength(1)
+    expect(json.articles[0]).toMatchObject({
+      title: 'Solana DEX Volume Hits Monthly High',
+      sourceName: 'CoinGecko',
+      type: 'news',
+      relatedCoinIds: ['solana'],
+    })
+  })
 })

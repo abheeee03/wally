@@ -1,16 +1,24 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useStore } from '@nanostores/react'
+import { useQueryClient } from '@tanstack/react-query'
 import { type Account, useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useRouter } from 'expo-router'
+import { Button } from 'heroui-native/button'
+import { Chip } from 'heroui-native/chip'
 import { useToast } from 'heroui-native/toast'
 import { type ComponentProps, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
-import { $isCelebrating } from '@/features/caretaker/celebration-store'
-import { useMarketPulse, useRentScan, useWalletSummary } from '@/features/caretaker/data-access/use-wally-data'
-import { $demoWalletEnabled, DEMO_TRENCH_WALLET_ADDRESS, setDemoWalletEnabled } from '@/features/caretaker/demo-wallet'
+import { $isCelebrating, triggerCelebration } from '@/features/caretaker/celebration-store'
+import {
+  useCryptoNews,
+  useMarketPulse,
+  useRentScan,
+  useWalletSummary,
+} from '@/features/caretaker/data-access/use-wally-data'
+import { $demoWalletEnabled, DEMO_TRENCH_WALLET_ADDRESS } from '@/features/caretaker/demo-wallet'
 import { evaluateWalletHealth } from '@/features/caretaker/health-engine'
 import {
   triggerChipHaptic,
@@ -18,8 +26,11 @@ import {
   triggerTapHaptic,
   useWallyAudio,
 } from '@/features/caretaker/lib/feedback'
-import { resolveCaretakerMood } from '@/features/caretaker/mood-mapper'
-import type { WallyMood } from '@/features/caretaker/types'
+import { buildDialogueChipReply, resolveCaretakerMood } from '@/features/caretaker/mood-mapper'
+import type { DialogueChipKind, WallyMood } from '@/features/caretaker/types'
+import { CryptoNewsSection } from '@/features/caretaker/ui/crypto-news-section'
+import { DialogueChips } from '@/features/caretaker/ui/dialogue-chips'
+import { TrendingPoolsSection } from '@/features/caretaker/ui/trending-pools-section'
 import { Wally3DView } from '@/features/caretaker/ui/wally-3d-view'
 import { SkyGradientBackdrop, StaggeredTopLine } from '@/features/caretaker/ui/wally-hero-backdrop'
 import {
@@ -28,7 +39,8 @@ import {
   type WallyAnimationName,
 } from '@/features/caretaker/wally-animation'
 import { getFearGreedBand, pickWallyLine, WALLY_DIALOGUE } from '@/features/caretaker/wally-dialogue'
-import { ClusterUiSelect } from '@/features/cluster/ui/cluster-ui-select'
+import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
+import { executeDailyCheckInTransaction } from '@/features/rent/checkin-tx'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 import { useGetPrimarySkrDomain } from '@/features/wallet/data-access/use-get-primary-skr-domain'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
@@ -114,20 +126,23 @@ export function CompanionDashboard({
   wallet: ReturnType<typeof useMobileWallet>
 }) {
   const router = useRouter()
+  const queryClient = useQueryClient()
+  const { client } = useAppCluster()
   const insets = useSafeAreaInsets()
-  const { isDark } = useTheme()
+  const { isDark, tintColor } = useTheme()
   const { toast } = useToast()
   const { playTapSound, playCelebrateSound } = useWallyAudio()
 
   const isDemoEnabled = useStore($demoWalletEnabled)
   const isCelebrating = useStore($isCelebrating)
+  const [activeChip, setActiveChip] = useState<DialogueChipKind | null>(null)
   const [tapState, setTapState] = useState<{
     count: number
     trigger: { name: WallyAnimationName; nonce: number }
   } | null>(null)
   const [preferTapTrigger, setPreferTapTrigger] = useState(false)
   const [refreshEpoch, setRefreshEpoch] = useState(0)
-  const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const [isCheckingIn, setIsCheckingIn] = useState(false)
 
   const connectedAddress = account ? String(account.address) : null
   const readAddress = connectedAddress ?? (isDemoEnabled ? DEMO_TRENCH_WALLET_ADDRESS : null)
@@ -142,6 +157,7 @@ export function CompanionDashboard({
   const walletSummaryQuery = useWalletSummary(readAddress)
   const marketPulseQuery = useMarketPulse()
   const rentScanQuery = useRentScan(connectedAddress)
+  const newsQuery = useCryptoNews(null, 8)
 
   const evaluation = useMemo(
     () =>
@@ -246,25 +262,79 @@ export function CompanionDashboard({
     }
   }
 
-  async function handleLogout() {
-    if (isLoggingOut) return
-    setIsLoggingOut(true)
-    try {
-      if (account) {
-        await wallet.disconnect()
-      }
-      setDemoWalletEnabled(false)
-    } catch (error) {
-      toast.show({
-        description: formatError(error),
-        label: 'Could not log out',
-        placement: 'bottom',
-        variant: 'danger',
-      })
-    } finally {
-      setIsLoggingOut(false)
+  function handleSelectChip(chip: DialogueChipKind) {
+    setActiveChip((prev) => (prev === chip ? null : chip))
+    triggerChipHaptic()
+    if (chip === 'scan_rent' && connectedAddress) {
+      void rentScanQuery.refetch()
+    }
+    if (chip === 'market_pulse') {
+      void marketPulseQuery.refetch()
     }
   }
+
+  async function handlePressCta() {
+    if (moodResult.ctaAction === 'reclaim') {
+      router.push('./reclaim')
+      return
+    }
+    if (moodResult.ctaAction === 'inspect_risk') {
+      router.push({
+        pathname: './portfolio',
+        params: moodResult.primaryRiskMint ? { inspectMint: moodResult.primaryRiskMint } : {},
+      })
+      return
+    }
+    if (moodResult.ctaAction === 'check_in') {
+      if (!account) {
+        toast.show({
+          description: 'Connect your mobile wallet to sign a daily check-in transaction.',
+          label: 'Wallet required for signing',
+          placement: 'bottom',
+          variant: 'warning',
+        })
+        return
+      }
+      setIsCheckingIn(true)
+      try {
+        const sig = await executeDailyCheckInTransaction({
+          account,
+          client,
+          healthScore: evaluation.score,
+          getTransactionSigner: wallet.getTransactionSigner,
+        })
+        triggerCelebration()
+        void queryClient.invalidateQueries({ queryKey: ['get-balance'] })
+        void queryClient.invalidateQueries({ queryKey: ['get-transaction-signatures'] })
+        toast.show({
+          description: `Check-in confirmed: ${ellipsify(sig)}`,
+          label: 'Daily Check-In Sent',
+          placement: 'bottom',
+          variant: 'success',
+        })
+      } catch (error) {
+        toast.show({
+          description: formatError(error),
+          label: 'Check-In Failed',
+          placement: 'bottom',
+          variant: 'danger',
+        })
+      } finally {
+        setIsCheckingIn(false)
+      }
+    }
+  }
+
+  const chipReply = useMemo(() => {
+    if (!activeChip) return null
+    return buildDialogueChipReply(
+      activeChip,
+      walletSummaryQuery.data ?? null,
+      rentScanQuery.data ?? null,
+      marketPulseQuery.data ?? null,
+      evaluation,
+    )
+  }, [activeChip, walletSummaryQuery.data, rentScanQuery.data, marketPulseQuery.data, evaluation])
 
   const totalUsd = walletSummaryQuery.data?.totalValueUsd ?? 0
   const unrealizedPnl = walletSummaryQuery.data?.unrealizedPnlUsd ?? 0
@@ -419,48 +489,8 @@ export function CompanionDashboard({
       showsVerticalScrollIndicator={false}
       style={{ backgroundColor: pageBgColor }}
     >
-      <View className="relative pb-6">
+      <View className="relative pb-6" style={{ paddingTop: insets.top + 16 }}>
         <SkyGradientBackdrop isDark={isDark} />
-
-        {/* Minimal translucent top controls */}
-        <View className="flex-row items-center justify-between px-4 pb-2" style={{ paddingTop: insets.top + 8 }}>
-          <View className="flex-row items-center gap-2">
-            {account ? (
-              <Pressable
-                accessibilityRole="button"
-                className="flex-row items-center gap-1.5 rounded-full"
-                onPress={() => router.push('./activity')}
-                style={[styles.topPill, { backgroundColor: isDark ? 'rgba(24,24,27,0.85)' : 'rgba(255,255,255,0.88)' }]}
-              >
-                <Ionicons color={isDark ? '#E5E7EB' : '#1E293B'} name="wallet-outline" size={14} />
-                <Text className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">{displayName}</Text>
-              </Pressable>
-            ) : isDemoEnabled ? (
-              <View
-                className="flex-row items-center gap-1.5 rounded-full"
-                style={[styles.topPill, { backgroundColor: isDark ? 'rgba(69,26,3,0.9)' : 'rgba(254,243,199,0.94)' }]}
-              >
-                <Text className="text-xs font-semibold text-amber-900 dark:text-amber-200">Demo Wallet</Text>
-              </View>
-            ) : null}
-
-            <Pressable
-              accessibilityLabel="Logout"
-              accessibilityRole="button"
-              className="flex-row items-center gap-1.5 rounded-full"
-              disabled={isLoggingOut}
-              onPress={() => void handleLogout()}
-              style={[styles.topPill, { backgroundColor: isDark ? 'rgba(24,24,27,0.85)' : 'rgba(255,255,255,0.88)' }]}
-            >
-              <Ionicons color={isDark ? '#F87171' : '#DC2626'} name="log-out-outline" size={14} />
-              <Text className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">
-                {account ? 'Logout' : 'Exit Preview'}
-              </Text>
-            </Pressable>
-          </View>
-
-          <ClusterUiSelect contentWidth={260} triggerClassName="rounded-full bg-white/65 px-3 py-1.5" />
-        </View>
 
         {/* Top Wally Talks greeting — staggered one-by-one Reanimated reveal */}
         <View className="items-center px-6 pt-4">
@@ -523,17 +553,77 @@ export function CompanionDashboard({
         </View>
       </View>
 
-      {/* Blank scrollable space reserved for future additions */}
-      <View style={{ minHeight: 680 }} />
+      {/* Scrollable plan sections & live CoinGecko Crypto News below Overview */}
+      <View className="px-4 pb-10" style={{ gap: 24 }}>
+        {/* Caretaker quick dialogue chips + health score + contextual CTA */}
+        <View style={{ gap: 12 }}>
+          <View className="flex-row items-center justify-between">
+            <Text className="text-xl font-bold text-neutral-900 dark:text-white">Caretaker Actions</Text>
+            <Chip color={evaluation.score >= 60 ? 'success' : 'danger'} size="sm" variant="soft">
+              {`Health ${evaluation.score}/100`}
+            </Chip>
+          </View>
+
+          <DialogueChips activeChip={activeChip} onSelect={handleSelectChip} />
+
+          {chipReply ? (
+            <View
+              className="gap-1.5 p-4"
+              style={[
+                styles.overviewBox,
+                {
+                  backgroundColor: isDark ? '#141418' : '#FFFFFF',
+                  borderColor: isDark ? '#27272A' : '#E6EEF6',
+                },
+              ]}
+            >
+              <View className="flex-row items-center justify-between gap-2">
+                <Text className="text-sm font-bold text-neutral-900 dark:text-white">{chipReply.headline}</Text>
+                <Pressable accessibilityRole="button" onPress={() => setActiveChip(null)}>
+                  <Text className="text-xs font-semibold text-blue-600 dark:text-blue-400">Dismiss</Text>
+                </Pressable>
+              </View>
+              <Text className="font-normal text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">
+                {chipReply.message}
+              </Text>
+            </View>
+          ) : null}
+
+          {moodResult.ctaLabel ? (
+            <Button isDisabled={isCheckingIn} onPress={() => void handlePressCta()} size="md">
+              <Button.Label>{isCheckingIn ? 'Working...' : moodResult.ctaLabel}</Button.Label>
+            </Button>
+          ) : null}
+        </View>
+
+        <CryptoNewsSection
+          articles={newsQuery.data?.articles ?? []}
+          error={newsQuery.error}
+          isDark={isDark}
+          isFetching={newsQuery.isFetching}
+          isLoading={newsQuery.isLoading}
+          onRefresh={() => void newsQuery.refetch()}
+          tintColor={tintColor}
+        />
+
+        <TrendingPoolsSection
+          isDark={isDark}
+          onInspectPoolMint={(mint) =>
+            router.push({
+              pathname: './portfolio',
+              params: { inspectMint: mint },
+            })
+          }
+          pools={marketPulseQuery.data?.trendingPools ?? []}
+        />
+
+        <CoinGeckoAttribution />
+      </View>
     </ScrollView>
   )
 }
 
 const styles = StyleSheet.create({
-  topPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
   overviewBox: {
     borderRadius: 24,
     borderWidth: 1,

@@ -12,7 +12,6 @@ import { CompanionDashboard } from '@/features/caretaker/ui/companion-dashboard'
 import { Wally3DView } from '@/features/caretaker/ui/wally-3d-view'
 import { SkyGradientBackdrop, StaggeredTopLine } from '@/features/caretaker/ui/wally-hero-backdrop'
 import { pickReactionAnimation, type WallyAnimationName } from '@/features/caretaker/wally-animation'
-import { ClusterUiSelect } from '@/features/cluster/ui/cluster-ui-select'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-button'
 
@@ -51,12 +50,8 @@ export function WalletFeatureEntry() {
       showsVerticalScrollIndicator={false}
       style={{ backgroundColor: pageBgColor }}
     >
-      <View className="relative flex-1 justify-between pb-6">
+      <View className="relative flex-1 justify-between pb-6" style={{ paddingTop: insets.top + 16 }}>
         <SkyGradientBackdrop isDark={isDark} />
-
-        <View className="flex-row items-center justify-end px-4 pb-2" style={{ paddingTop: insets.top + 8 }}>
-          <ClusterUiSelect contentWidth={260} triggerClassName="rounded-full bg-white/65 px-3 py-1.5" />
-        </View>
 
         <View className="items-center px-6 pt-3">
           <StaggeredTopLine
