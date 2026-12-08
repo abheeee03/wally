@@ -31,6 +31,7 @@ export function Wally3DView({
   transparentBackground = false,
   showDebugChips = true,
   height = 260,
+  cameraZ = 4.1,
   onPressWally,
 }: {
   mood: WallyMood
@@ -41,6 +42,7 @@ export function Wally3DView({
   transparentBackground?: boolean
   showDebugChips?: boolean
   height?: number
+  cameraZ?: number
   onPressWally?: () => void
 }) {
   const { isDark, tintColor } = useTheme()
@@ -57,6 +59,7 @@ export function Wally3DView({
   const moodRef = useRef<WallyMood>(mood)
   const isDarkRef = useRef<boolean>(isDark)
   const transparentBgRef = useRef<boolean>(transparentBackground)
+  const cameraZRef = useRef<number>(cameraZ)
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
   const mixerRef = useRef<THREE.AnimationMixer | null>(null)
   const actionsRef = useRef<Map<string, THREE.AnimationAction>>(new Map())
@@ -189,8 +192,14 @@ export function Wally3DView({
 
   async function handleContextCreate(gl: ExpoWebGLRenderingContext) {
     try {
+      if (!mountedRef.current) return
       const width = Math.max(1, gl.drawingBufferWidth)
       const height = Math.max(1, gl.drawingBufferHeight)
+      // Guard against torn-down or uninitialized GL contexts on rapid navigation
+      const precision = gl.getShaderPrecisionFormat?.(gl.VERTEX_SHADER, gl.HIGH_FLOAT)
+      if (!precision) {
+        return
+      }
 
       const renderer = new THREE.WebGLRenderer({
         context: gl as unknown as WebGLRenderingContext,
@@ -219,8 +228,8 @@ export function Wally3DView({
 
       const scene = new THREE.Scene()
       const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100)
-      camera.position.set(0, 0.25, 4.1)
-      camera.lookAt(0, 0.05, 0)
+      camera.position.set(0, 0.18, cameraZRef.current)
+      camera.lookAt(0, 0.04, 0)
 
       const ambientLight = new THREE.AmbientLight(0xffffff, 1.4)
       scene.add(ambientLight)

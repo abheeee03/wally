@@ -1,4 +1,5 @@
 import type { DialogueChipKind, WallyMood } from '@/features/caretaker/types'
+import { WALLY_DIALOGUE } from '@/features/caretaker/wally-dialogue'
 
 export const WALLY_ANIMATION_NAMES = [
   'Idle',
@@ -35,18 +36,12 @@ export function shouldShowTears(animation: WallyAnimationName): boolean {
   return EXPRESSIONS_WITH_TEARS.has(animation)
 }
 
-const TAP_QUIPS = [
-  "I'm watching pool depth and rent locks in real time.",
-  'Tap any holding in Portfolio Health for top-10 holder checks.',
-  'Empty token accounts lock ~0.002039 SOL each. Keep it tidy!',
-  'All CoinGecko market data updates through the stateless proxy.',
-] as const
-
 export function getTapQuip(tapCount: number): { headline: string; message: string } {
-  const index = Math.abs(tapCount) % TAP_QUIPS.length
+  const quips = WALLY_DIALOGUE.petted
+  const index = Math.abs(tapCount) % quips.length
   return {
     headline: 'Wally says hi!',
-    message: TAP_QUIPS[index]!,
+    message: quips[index]!,
   }
 }
 

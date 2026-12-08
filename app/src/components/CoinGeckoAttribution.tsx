@@ -1,15 +1,28 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
-import { Text, View } from 'react-native'
+import { Image, Linking, Pressable, Text } from 'react-native'
 
+import CGAPI_LOCKUP_DARK from '@/assets/images/CGAPI-Lockup-Dark-Mode.png'
+import CGAPI_LOCKUP_LIGHT from '@/assets/images/CGAPI-Lockup-Light-Mode.png'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 
+const COINGECKO_API_ATTRIBUTION_URL = 'https://www.coingecko.com/en/api?utm_source=wally&utm_medium=referral'
+
 export function CoinGeckoAttribution() {
-  const { mutedColor } = useTheme()
+  const { isDark } = useTheme()
 
   return (
-    <View className="flex-row items-center justify-center gap-1.5 py-2">
-      <Ionicons color={mutedColor} name="analytics-outline" size={14} />
-      <Text className="font-normal text-xs text-muted">Market & wallet data powered by CoinGecko</Text>
-    </View>
+    <Pressable
+      accessibilityLabel="Powered by CoinGecko API"
+      accessibilityRole="link"
+      className="flex-row items-center justify-center gap-2 py-2.5"
+      onPress={() => void Linking.openURL(COINGECKO_API_ATTRIBUTION_URL)}
+    >
+      <Text className="font-medium text-sm text-muted">Powered by</Text>
+      <Image
+        accessibilityIgnoresInvertColors
+        resizeMode="contain"
+        source={isDark ? CGAPI_LOCKUP_DARK : CGAPI_LOCKUP_LIGHT}
+        style={{ width: 132, height: 24 }}
+      />
+    </Pressable>
   )
 }

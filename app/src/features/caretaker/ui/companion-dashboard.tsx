@@ -2,12 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { useStore } from '@nanostores/react'
 import { type Account, useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useRouter } from 'expo-router'
-import { Button } from 'heroui-native/button'
+import { useToast } from 'heroui-native/toast'
 import { type ComponentProps, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 
+import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
 import { $isCelebrating } from '@/features/caretaker/celebration-store'
 import { useMarketPulse, useRentScan, useWalletSummary } from '@/features/caretaker/data-access/use-wally-data'
 import { $demoWalletEnabled, DEMO_TRENCH_WALLET_ADDRESS, setDemoWalletEnabled } from '@/features/caretaker/demo-wallet'
@@ -21,17 +21,18 @@ import {
 import { resolveCaretakerMood } from '@/features/caretaker/mood-mapper'
 import type { WallyMood } from '@/features/caretaker/types'
 import { Wally3DView } from '@/features/caretaker/ui/wally-3d-view'
+import { SkyGradientBackdrop, StaggeredTopLine } from '@/features/caretaker/ui/wally-hero-backdrop'
 import {
-  getTapQuip,
   pickReactionAnimation,
   resolveWallyAnimation,
   type WallyAnimationName,
 } from '@/features/caretaker/wally-animation'
+import { getFearGreedBand, pickWallyLine, WALLY_DIALOGUE } from '@/features/caretaker/wally-dialogue'
 import { ClusterUiSelect } from '@/features/cluster/ui/cluster-ui-select'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 import { useGetPrimarySkrDomain } from '@/features/wallet/data-access/use-get-primary-skr-domain'
-import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-button'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
+import { formatError } from '@/features/wallet/util/format-error'
 
 type IoniconName = ComponentProps<typeof Ionicons>['name']
 
@@ -115,17 +116,18 @@ export function CompanionDashboard({
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const { isDark } = useTheme()
+  const { toast } = useToast()
   const { playTapSound, playCelebrateSound } = useWallyAudio()
 
   const isDemoEnabled = useStore($demoWalletEnabled)
   const isCelebrating = useStore($isCelebrating)
-  const [tapQuip, setTapQuip] = useState<string | null>(null)
   const [tapState, setTapState] = useState<{
     count: number
     trigger: { name: WallyAnimationName; nonce: number }
   } | null>(null)
   const [preferTapTrigger, setPreferTapTrigger] = useState(false)
   const [refreshEpoch, setRefreshEpoch] = useState(0)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
 
   const connectedAddress = account ? String(account.address) : null
   const readAddress = connectedAddress ?? (isDemoEnabled ? DEMO_TRENCH_WALLET_ADDRESS : null)
@@ -222,7 +224,6 @@ export function CompanionDashboard({
 
   function handleTapWally() {
     const nextCount = (tapState?.count ?? 0) + 1
-    setTapQuip(getTapQuip(nextCount).message)
     setTapState({
       count: nextCount,
       trigger: { name: pickReactionAnimation(nextCount), nonce: nextCount },
@@ -233,7 +234,6 @@ export function CompanionDashboard({
   }
 
   function handleRefreshAll() {
-    setTapQuip(null)
     setPreferTapTrigger(false)
     setRefreshEpoch((e) => e + 1)
     triggerChipHaptic()
@@ -243,6 +243,26 @@ export function CompanionDashboard({
     }
     if (connectedAddress) {
       void rentScanQuery.refetch()
+    }
+  }
+
+  async function handleLogout() {
+    if (isLoggingOut) return
+    setIsLoggingOut(true)
+    try {
+      if (account) {
+        await wallet.disconnect()
+      }
+      setDemoWalletEnabled(false)
+    } catch (error) {
+      toast.show({
+        description: formatError(error),
+        label: 'Could not log out',
+        placement: 'bottom',
+        variant: 'danger',
+      })
+    } finally {
+      setIsLoggingOut(false)
     }
   }
 
@@ -262,39 +282,82 @@ export function CompanionDashboard({
           : 0
       : null
 
-  const wallyTalkHeadline = useMemo(() => {
-    if (tapQuip) return tapQuip
-    if (!account && !isDemoEnabled) {
-      return isPulseLoading ? 'Waking up...' : 'Connect wallet to check in'
-    }
-    if (!isInitialDataReady) {
-      return 'Checking your wallet...'
-    }
-    switch (moodResult.mood) {
-      case 'celebrating':
-        return 'All swept & spotless'
-      case 'happy':
-        return 'We are doing good'
-      case 'alert':
-        return emptyCount > 0 ? `Found ${emptyCount} empty accts` : 'Market pulse is heated'
-      case 'worried': {
-        const thinToken = evaluation.thinLiquidityHoldings[0]
-        return thinToken ? `Watch ${thinToken.symbol} pool` : 'Portfolio needs care'
+  const wallyGreeting = useMemo(() => {
+    if (account) {
+      if (skrDomain || account.label) {
+        return WALLY_DIALOGUE.greeting.withDomain.replace('{name}', skrDomain ?? account.label ?? displayName)
       }
-      case 'sleeping':
-        return 'All quiet on Solana'
-      default:
-        return 'We are doing good'
+      return WALLY_DIALOGUE.greeting.default
     }
+    if (isDemoEnabled) {
+      return WALLY_DIALOGUE.greeting.demo
+    }
+    return WALLY_DIALOGUE.greeting.default
+  }, [account, skrDomain, displayName, isDemoEnabled])
+
+  const { headline: wallyTalkHeadline, subtext: wallyTalkSubline } = useMemo(() => {
+    if (!isInitialDataReady) {
+      return { headline: 'Checking your wallet...', subtext: null as string | null }
+    }
+
+    if (moodResult.mood === 'celebrating') {
+      return pickWallyLine(WALLY_DIALOGUE.celebrating, { sol: reclaimableSol.toFixed(3) }, refreshEpoch)
+    }
+
+    const thinToken = evaluation.thinLiquidityHoldings[0]
+    if (thinToken) {
+      return pickWallyLine(
+        WALLY_DIALOGUE.risk.thinLiquidity,
+        { symbol: thinToken.symbol, liq: formatCompactUsd(thinToken.liquidityUsd) },
+        refreshEpoch,
+      )
+    }
+
+    const concentrated = evaluation.concentratedHoldings[0]
+    if (concentrated && totalUsd > 0) {
+      const pct = Math.round((concentrated.valueUsd / totalUsd) * 100)
+      return pickWallyLine(WALLY_DIALOGUE.risk.highConcentration, { symbol: concentrated.symbol, pct }, refreshEpoch)
+    }
+
+    if (evaluation.flags.some((f) => f.code === 'HEAVY_DRAWDOWN')) {
+      return pickWallyLine(
+        WALLY_DIALOGUE.risk.heavyDrawdown,
+        { drawdown: formatCompactUsd(Math.abs(unrealizedPnl)) },
+        refreshEpoch,
+      )
+    }
+
+    if (emptyCount > 0) {
+      return pickWallyLine(
+        WALLY_DIALOGUE.rent.found,
+        { count: emptyCount, sol: reclaimableSol.toFixed(3) },
+        refreshEpoch,
+      )
+    }
+
+    if (moodResult.mood === 'sleeping') {
+      return pickWallyLine(WALLY_DIALOGUE.sleeping, {}, refreshEpoch)
+    }
+
+    if (fearAndGreed && evaluation.flags.some((f) => f.code === 'MARKET_VOLATILITY')) {
+      const band = getFearGreedBand(fearAndGreed.value)
+      return pickWallyLine(WALLY_DIALOGUE.market[band], { fg: fearAndGreed.value }, refreshEpoch)
+    }
+
+    return pickWallyLine(WALLY_DIALOGUE.healthy, { score: evaluation.score }, refreshEpoch)
   }, [
-    tapQuip,
-    account,
-    isDemoEnabled,
-    isPulseLoading,
     isInitialDataReady,
     moodResult.mood,
-    emptyCount,
+    reclaimableSol,
+    refreshEpoch,
     evaluation.thinLiquidityHoldings,
+    evaluation.concentratedHoldings,
+    evaluation.flags,
+    evaluation.score,
+    totalUsd,
+    unrealizedPnl,
+    emptyCount,
+    fearAndGreed,
   ])
 
   const overviewItems: OverviewMetricItem[] = [
@@ -357,74 +420,81 @@ export function CompanionDashboard({
       style={{ backgroundColor: pageBgColor }}
     >
       <View className="relative pb-6">
-        {/* Pastel gradient backdrop inspired by companion overview aesthetic */}
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <Svg height="100%" width="100%">
-            <Defs>
-              <LinearGradient id="wallySkyGradient" x1="0%" x2="85%" y1="0%" y2="100%">
-                <Stop offset="0%" stopColor={isDark ? '#0F2942' : '#7BC4FA'} stopOpacity="1" />
-                <Stop offset="48%" stopColor={isDark ? '#111827' : '#C8EAFA'} stopOpacity="1" />
-                <Stop offset="100%" stopColor={isDark ? '#09090B' : '#F4F8FC'} stopOpacity="1" />
-              </LinearGradient>
-            </Defs>
-            <Rect fill="url(#wallySkyGradient)" height="100%" width="100%" />
-          </Svg>
-        </View>
+        <SkyGradientBackdrop isDark={isDark} />
 
         {/* Minimal translucent top controls */}
         <View className="flex-row items-center justify-between px-4 pb-2" style={{ paddingTop: insets.top + 8 }}>
-          {account ? (
+          <View className="flex-row items-center gap-2">
+            {account ? (
+              <Pressable
+                accessibilityRole="button"
+                className="flex-row items-center gap-1.5 rounded-full"
+                onPress={() => router.push('./activity')}
+                style={[styles.topPill, { backgroundColor: isDark ? 'rgba(24,24,27,0.85)' : 'rgba(255,255,255,0.88)' }]}
+              >
+                <Ionicons color={isDark ? '#E5E7EB' : '#1E293B'} name="wallet-outline" size={14} />
+                <Text className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">{displayName}</Text>
+              </Pressable>
+            ) : isDemoEnabled ? (
+              <View
+                className="flex-row items-center gap-1.5 rounded-full"
+                style={[styles.topPill, { backgroundColor: isDark ? 'rgba(69,26,3,0.9)' : 'rgba(254,243,199,0.94)' }]}
+              >
+                <Text className="text-xs font-semibold text-amber-900 dark:text-amber-200">Demo Wallet</Text>
+              </View>
+            ) : null}
+
             <Pressable
+              accessibilityLabel="Logout"
               accessibilityRole="button"
               className="flex-row items-center gap-1.5 rounded-full"
-              onPress={() => router.push('./activity')}
+              disabled={isLoggingOut}
+              onPress={() => void handleLogout()}
               style={[styles.topPill, { backgroundColor: isDark ? 'rgba(24,24,27,0.85)' : 'rgba(255,255,255,0.88)' }]}
             >
-              <Ionicons color={isDark ? '#E5E7EB' : '#1E293B'} name="wallet-outline" size={14} />
-              <Text className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">{displayName}</Text>
+              <Ionicons color={isDark ? '#F87171' : '#DC2626'} name="log-out-outline" size={14} />
+              <Text className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">
+                {account ? 'Logout' : 'Exit Preview'}
+              </Text>
             </Pressable>
-          ) : isDemoEnabled ? (
-            <Pressable
-              accessibilityRole="button"
-              className="flex-row items-center gap-1.5 rounded-full"
-              onPress={() => setDemoWalletEnabled(false)}
-              style={[styles.topPill, { backgroundColor: isDark ? 'rgba(69,26,3,0.9)' : 'rgba(254,243,199,0.94)' }]}
-            >
-              <Text className="text-xs font-semibold text-amber-900 dark:text-amber-200">Preview · Exit</Text>
-            </Pressable>
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              className="flex-row items-center gap-1.5 rounded-full"
-              onPress={() => void wallet.connect()}
-              style={[styles.topPill, { backgroundColor: isDark ? 'rgba(24,24,27,0.85)' : 'rgba(255,255,255,0.88)' }]}
-            >
-              <Ionicons color={isDark ? '#E5E7EB' : '#1E293B'} name="wallet-outline" size={14} />
-              <Text className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">Connect</Text>
-            </Pressable>
-          )}
+          </View>
 
           <ClusterUiSelect contentWidth={260} triggerClassName="rounded-full bg-white/65 px-3 py-1.5" />
         </View>
 
-        {/* Top Wally Talks greeting */}
-        <View className="items-center px-6 pt-3">
-          <Text className="text-base font-semibold" style={{ color: isDark ? '#BAE6FD' : '#334155' }}>
-            {`Hey ${displayName},`}
-          </Text>
-          <Text
-            className="mt-0.5 text-center text-2xl font-extrabold tracking-tight"
+        {/* Top Wally Talks greeting — staggered one-by-one Reanimated reveal */}
+        <View className="items-center px-6 pt-4">
+          <StaggeredTopLine
+            className="text-base font-semibold"
+            delayMs={150}
+            style={{ color: isDark ? '#BAE6FD' : '#334155' }}
+            text={wallyGreeting}
+            triggerKey={`greet:${readAddress ?? 'anon'}:${refreshEpoch}`}
+          />
+          <StaggeredTopLine
+            className="mt-1 text-center text-2xl font-extrabold tracking-tight"
+            delayMs={650}
             style={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
-          >
-            {wallyTalkHeadline}
-          </Text>
+            text={wallyTalkHeadline}
+            triggerKey={`head:${readAddress ?? 'anon'}:${refreshEpoch}:${wallyTalkHeadline}`}
+          />
+          {wallyTalkSubline ? (
+            <StaggeredTopLine
+              className="mt-1 text-center text-xs font-medium"
+              delayMs={1150}
+              style={{ color: isDark ? '#94A3B8' : '#475569' }}
+              text={wallyTalkSubline}
+              triggerKey={`sub:${readAddress ?? 'anon'}:${refreshEpoch}:${wallyTalkSubline}`}
+            />
+          ) : null}
         </View>
 
-        {/* Centered 3D Wally seamlessly floating over gradient */}
-        <View className="-my-2">
+        {/* Larger centered 3D Wally seamlessly floating over gradient */}
+        <View className="mt-2">
           <Wally3DView
             animationName="Idle"
-            height={235}
+            cameraZ={3.35}
+            height={305}
             mood={skyMood}
             oneShotTrigger={activeOneShotTrigger}
             onPressWally={handleTapWally}
@@ -433,30 +503,23 @@ export function CompanionDashboard({
           />
         </View>
 
-        {/* Overview 2x2 boxes */}
-        <View className="gap-3 px-4">
-          <Text className="text-lg font-semibold text-neutral-900 dark:text-white">Overview</Text>
+        {/* Overview 2x2 boxes pushed slightly lower */}
+        <View className="mt-4 px-4" style={{ gap: 14 }}>
+          <Text className="text-2xl font-bold text-neutral-900 dark:text-white">Overview</Text>
 
-          <View className="flex-row gap-3">
+          <View className="flex-row" style={{ gap: 12 }}>
             <OverviewMetricBox isDark={isDark} item={overviewItems[0]!} />
             <OverviewMetricBox isDark={isDark} item={overviewItems[1]!} />
           </View>
 
-          <View className="flex-row gap-3">
+          <View className="flex-row" style={{ gap: 12 }}>
             <OverviewMetricBox isDark={isDark} item={overviewItems[2]!} />
             <OverviewMetricBox isDark={isDark} item={overviewItems[3]!} />
           </View>
 
-          {!account && !isDemoEnabled ? (
-            <View className="mt-2 gap-2">
-              <WalletUiConnectButton connect={wallet.connect} size="lg">
-                Connect Wallet
-              </WalletUiConnectButton>
-              <Button onPress={() => setDemoWalletEnabled(true)} variant="outline">
-                <Button.Label>Preview Active Trench Wallet</Button.Label>
-              </Button>
-            </View>
-          ) : null}
+          <View className="pt-1">
+            <CoinGeckoAttribution />
+          </View>
         </View>
       </View>
 

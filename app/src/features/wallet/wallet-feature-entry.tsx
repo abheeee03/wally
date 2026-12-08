@@ -1,9 +1,143 @@
+import { useStore } from '@nanostores/react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { Button } from 'heroui-native/button'
+import { useState } from 'react'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
+import { $demoWalletEnabled, setDemoWalletEnabled } from '@/features/caretaker/demo-wallet'
+import { triggerTapHaptic, useWallyAudio } from '@/features/caretaker/lib/feedback'
 import { CompanionDashboard } from '@/features/caretaker/ui/companion-dashboard'
+import { Wally3DView } from '@/features/caretaker/ui/wally-3d-view'
+import { SkyGradientBackdrop, StaggeredTopLine } from '@/features/caretaker/ui/wally-hero-backdrop'
+import { pickReactionAnimation, type WallyAnimationName } from '@/features/caretaker/wally-animation'
+import { ClusterUiSelect } from '@/features/cluster/ui/cluster-ui-select'
+import { useTheme } from '@/features/shell/data-access/use-theme'
+import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-button'
 
 export function WalletFeatureEntry() {
   const wallet = useMobileWallet()
+  const isDemoEnabled = useStore($demoWalletEnabled)
+  const insets = useSafeAreaInsets()
+  const { isDark } = useTheme()
+  const { playTapSound } = useWallyAudio()
 
-  return <CompanionDashboard account={wallet.account} wallet={wallet} />
+  const [tapState, setTapState] = useState<{
+    count: number
+    trigger: { name: WallyAnimationName; nonce: number }
+  } | null>(null)
+
+  if (wallet.account || isDemoEnabled) {
+    return <CompanionDashboard account={wallet.account} wallet={wallet} />
+  }
+
+  function handleTapIdleWally() {
+    const nextCount = (tapState?.count ?? 0) + 1
+    setTapState({
+      count: nextCount,
+      trigger: { name: pickReactionAnimation(nextCount), nonce: nextCount },
+    })
+    triggerTapHaptic()
+    playTapSound()
+  }
+
+  const pageBgColor = isDark ? '#09090B' : '#F4F8FC'
+
+  return (
+    <ScrollView
+      className="flex-1"
+      contentContainerStyle={{ flexGrow: 1, backgroundColor: pageBgColor }}
+      showsVerticalScrollIndicator={false}
+      style={{ backgroundColor: pageBgColor }}
+    >
+      <View className="relative flex-1 justify-between pb-6">
+        <SkyGradientBackdrop isDark={isDark} />
+
+        <View className="flex-row items-center justify-end px-4 pb-2" style={{ paddingTop: insets.top + 8 }}>
+          <ClusterUiSelect contentWidth={260} triggerClassName="rounded-full bg-white/65 px-3 py-1.5" />
+        </View>
+
+        <View className="items-center px-6 pt-3">
+          <StaggeredTopLine
+            className="text-base font-semibold"
+            delayMs={150}
+            style={{ color: isDark ? '#BAE6FD' : '#334155' }}
+            text="Meet Wally,"
+            triggerKey="get-started-greet"
+          />
+          <StaggeredTopLine
+            className="mt-1 text-center text-3xl font-extrabold tracking-tight"
+            delayMs={600}
+            style={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
+            text="Your Solana Caretaker"
+            triggerKey="get-started-head"
+          />
+          <StaggeredTopLine
+            className="mt-1.5 text-center text-xs font-medium"
+            delayMs={1050}
+            style={{ color: isDark ? '#94A3B8' : '#475569' }}
+            text="Monitor pools, market pulse, and trapped SOL rent"
+            triggerKey="get-started-sub"
+          />
+        </View>
+
+        <View className="my-2">
+          <Wally3DView
+            animationName="Idle"
+            cameraZ={3.35}
+            height={295}
+            mood="sleeping"
+            oneShotTrigger={tapState?.trigger ?? null}
+            onPressWally={handleTapIdleWally}
+            showDebugChips={false}
+            transparentBackground
+          />
+        </View>
+
+        <View className="gap-4 px-4">
+          <View
+            className="gap-3 p-5"
+            style={[
+              styles.card,
+              {
+                backgroundColor: isDark ? '#141418' : '#FFFFFF',
+                borderColor: isDark ? '#27272A' : '#E6EEF6',
+              },
+            ]}
+          >
+            <View className="gap-1">
+              <Text className="text-xl font-bold text-neutral-900 dark:text-white">Get Started</Text>
+              <Text className="font-normal text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">
+                Connect your Solana mobile wallet or try live CoinGecko market & pool monitoring with a demo wallet.
+              </Text>
+            </View>
+
+            <View className="pt-1" style={{ gap: 12 }}>
+              <WalletUiConnectButton connect={wallet.connect} size="lg">
+                Connect Wallet
+              </WalletUiConnectButton>
+              <Button onPress={() => setDemoWalletEnabled(true)} size="lg" variant="outline">
+                <Button.Label>Continue with Demo Wallet</Button.Label>
+              </Button>
+            </View>
+          </View>
+
+          <CoinGeckoAttribution />
+        </View>
+      </View>
+    </ScrollView>
+  )
 }
+
+const styles = StyleSheet.create({
+  card: {
+    borderRadius: 24,
+    borderWidth: 1,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    elevation: 1,
+  },
+})
