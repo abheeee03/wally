@@ -1,22 +1,46 @@
 import Constants from 'expo-constants'
 import Ionicons from '@expo/vector-icons/Ionicons'
+import { useStore } from '@nanostores/react'
 import { Link } from 'expo-router'
 import { Card } from 'heroui-native/card'
-import { Pressable, Text, View } from 'react-native'
+import { Chip } from 'heroui-native/chip'
+import { Pressable, Switch, Text, View } from 'react-native'
 
+import { $demoWalletEnabled, DEMO_TRENCH_WALLET_ADDRESS, setDemoWalletEnabled } from '@/features/caretaker/demo-wallet'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { ShellUiThemeSwitcher } from '@/features/shell/ui/shell-ui-theme-switcher'
+import { ellipsify } from '@/features/wallet/util/ellipsify'
 import packageJson from '../../../package.json'
 
 export function SettingsFeatureEntry() {
   const { tintColor } = useTheme()
+  const isDemoEnabled = useStore($demoWalletEnabled)
   const appName = Constants.expoConfig?.name ?? 'Wally'
   const appVersion = packageJson.version
 
   return (
     <ShellUiPage contentClassName="flex-1 justify-between gap-0">
       <View className="gap-6">
+        <Card className="gap-2 p-5">
+          <View className="flex-row items-center justify-between gap-2">
+            <View className="flex-1 flex-row items-center gap-2">
+              <Ionicons color={tintColor} name="flask-outline" size={22} />
+              <Card.Title className="flex-1 text-lg font-bold">Preview Active Trench Wallet</Card.Title>
+            </View>
+            <Switch onValueChange={setDemoWalletEnabled} value={isDemoEnabled} />
+          </View>
+          <Card.Description className="leading-relaxed">
+            Read live CoinGecko balances and pool risk from {ellipsify(DEMO_TRENCH_WALLET_ADDRESS)} while keeping your
+            own MWA wallet for signing.
+          </Card.Description>
+          {isDemoEnabled ? (
+            <Chip className="self-start" color="warning" size="sm" variant="soft">
+              PREVIEW DATA ACTIVE
+            </Chip>
+          ) : null}
+        </Card>
+
         <Link asChild href="/settings/cluster">
           <Pressable accessibilityRole="button">
             <Card className="gap-2 p-5">

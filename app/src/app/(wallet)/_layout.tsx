@@ -23,10 +23,39 @@ export default function WalletLayout() {
               foregroundColor={foregroundColor}
               icon="wallet-outline"
               tintColor={tintColor}
-              title="Wallet"
+              title="Wally"
             />
           ),
-          title: 'Wallet',
+          title: 'Wally',
+        }}
+      />
+      <Stack.Screen
+        name="portfolio"
+        options={{
+          headerTitle: () => (
+            <ShellUiHeaderTitle
+              foregroundColor={foregroundColor}
+              icon="pie-chart-outline"
+              tintColor={tintColor}
+              title="Portfolio Health"
+            />
+          ),
+          title: 'Portfolio Health',
+        }}
+      />
+      <Stack.Screen
+        name="reclaim"
+        options={{
+          headerRight: () => <ClusterUiSelect contentWidth={280} triggerClassName="min-w-36 rounded-xl px-3 py-2" />,
+          headerTitle: () => (
+            <ShellUiHeaderTitle
+              foregroundColor={foregroundColor}
+              icon="flame-outline"
+              tintColor={tintColor}
+              title="Reclaim Rent"
+            />
+          ),
+          title: 'Reclaim Rent',
         }}
       />
       <Stack.Screen
