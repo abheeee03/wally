@@ -149,6 +149,13 @@ export interface LoadedWallyModel {
   mouthNode: THREE.Object3D | null
   tearLeftNode: THREE.Object3D | null
   tearRightNode: THREE.Object3D | null
+  batteryGroupNode: THREE.Object3D | null
+  batteryBarNodes: THREE.Object3D[]
+  chargerRootNode: THREE.Object3D | null
+  chargerPlugNode: THREE.Object3D | null
+  cableNode: THREE.Object3D | null
+  eyeLeftNode: THREE.Object3D | null
+  eyeRightNode: THREE.Object3D | null
 }
 
 export async function loadWallyGlbModel(): Promise<LoadedWallyModel> {
@@ -178,6 +185,15 @@ export async function loadWallyGlbModel(): Promise<LoadedWallyModel> {
   const mouthNode = gltf.scene.getObjectByName('Bot_Mouth') ?? null
   const tearLeftNode = gltf.scene.getObjectByName('Bot_Tear_L') ?? null
   const tearRightNode = gltf.scene.getObjectByName('Bot_Tear_R') ?? null
+  const batteryGroupNode = gltf.scene.getObjectByName('Bot_Battery_Group') ?? null
+  const batteryBarNodes = ['Bot_Batt_Bar1', 'Bot_Batt_Bar2', 'Bot_Batt_Bar3', 'Bot_Batt_Bar4']
+    .map((name) => gltf.scene.getObjectByName(name))
+    .filter((node): node is THREE.Object3D => node !== undefined)
+  const chargerRootNode = gltf.scene.getObjectByName('Bot_Charger_Root') ?? null
+  const chargerPlugNode = gltf.scene.getObjectByName('Bot_Charger_Plug') ?? null
+  const cableNode = gltf.scene.getObjectByName('Bot_Cable') ?? null
+  const eyeLeftNode = gltf.scene.getObjectByName('Bot_Eye_L') ?? null
+  const eyeRightNode = gltf.scene.getObjectByName('Bot_Eye_R') ?? null
 
   if (mouthNode) {
     mouthNode.scale.set(0, 0, 0)
@@ -191,6 +207,26 @@ export async function loadWallyGlbModel(): Promise<LoadedWallyModel> {
     tearRightNode.scale.set(0, 0, 0)
     tearRightNode.visible = false
   }
+  if (batteryGroupNode) {
+    batteryGroupNode.visible = false
+  }
+  if (chargerRootNode) {
+    chargerRootNode.visible = false
+  }
 
-  return { gltf, pivot, clipsByName, mouthNode, tearLeftNode, tearRightNode }
+  return {
+    gltf,
+    pivot,
+    clipsByName,
+    mouthNode,
+    tearLeftNode,
+    tearRightNode,
+    batteryGroupNode,
+    batteryBarNodes,
+    chargerRootNode,
+    chargerPlugNode,
+    cableNode,
+    eyeLeftNode,
+    eyeRightNode,
+  }
 }

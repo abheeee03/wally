@@ -63,7 +63,14 @@ export default function ExpressionsScreen() {
 
   function handleSelectAnim(anim: WallyAnimationName) {
     setIsAutoCycling(false)
-    setSelectedAnim(anim)
+    if (anim === 'WakeUp') {
+      const next = tapCount + 1
+      setTapCount(next)
+      setSelectedAnim('Idle')
+      setOneShotTrigger({ name: 'WakeUp', nonce: next })
+    } else {
+      setSelectedAnim(anim)
+    }
     triggerChipHaptic()
   }
 
@@ -138,7 +145,7 @@ export default function ExpressionsScreen() {
       </Card>
 
       <Card className="gap-3 p-4">
-        <Text className="text-sm font-bold text-foreground">GLB Animations (11)</Text>
+        <Text className="text-sm font-bold text-foreground">{`GLB Animations (${WALLY_ANIMATION_NAMES.length})`}</Text>
         <View className="flex-row flex-wrap gap-2">
           {WALLY_ANIMATION_NAMES.map((anim) => {
             const isSelected = selectedAnim === anim

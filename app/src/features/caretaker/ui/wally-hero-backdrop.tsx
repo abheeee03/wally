@@ -5,6 +5,8 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withRepeat,
+  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated'
@@ -85,5 +87,83 @@ export function StaggeredTopLine({
         {text}
       </Text>
     </Animated.View>
+  )
+}
+
+const ZZZ_GLYPHS = ['z', 'z', 'z', 'z', 'z', 'z', 'z'] as const
+
+function FloatingZGlyph({ char, index, color }: { char: string; index: number; color: string }) {
+  const floatY = useSharedValue(0)
+  const opacity = useSharedValue(0.35)
+  const scale = useSharedValue(0.88)
+
+  useEffect(() => {
+    const delayMs = index * 110
+    floatY.value = withDelay(
+      delayMs,
+      withRepeat(
+        withSequence(
+          withTiming(-7, { duration: 680, easing: Easing.inOut(Easing.sin) }),
+          withTiming(0, { duration: 680, easing: Easing.inOut(Easing.sin) }),
+        ),
+        -1,
+        false,
+      ),
+    )
+    opacity.value = withDelay(
+      delayMs,
+      withRepeat(
+        withSequence(
+          withTiming(1, { duration: 680, easing: Easing.inOut(Easing.quad) }),
+          withTiming(0.28, { duration: 680, easing: Easing.inOut(Easing.quad) }),
+        ),
+        -1,
+        false,
+      ),
+    )
+    scale.value = withDelay(
+      delayMs,
+      withRepeat(
+        withSequence(
+          withTiming(1.16, { duration: 680, easing: Easing.inOut(Easing.quad) }),
+          withTiming(0.86, { duration: 680, easing: Easing.inOut(Easing.quad) }),
+        ),
+        -1,
+        false,
+      ),
+    )
+  }, [index, floatY, opacity, scale])
+
+  const animStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ translateY: floatY.value }, { scale: scale.value }],
+  }))
+
+  const fontSize = 18 + Math.min(index, 4) * 2.5
+
+  return (
+    <Animated.View style={animStyle}>
+      <Text className="font-extrabold tracking-wide" style={{ color, fontSize, lineHeight: fontSize + 6 }}>
+        {char}
+      </Text>
+    </Animated.View>
+  )
+}
+
+export function AnimatedZzzText({ isDark }: { isDark: boolean }) {
+  const glyphColor = isDark ? '#7DD3FC' : '#0284C7'
+  const subColor = isDark ? '#94A3B8' : '#475569'
+
+  return (
+    <View className="items-center justify-center px-6 pt-4" style={{ minHeight: 92 }}>
+      <View className="flex-row items-end gap-1 py-1">
+        {ZZZ_GLYPHS.map((char, index) => (
+          <FloatingZGlyph key={index} char={char} color={glyphColor} index={index} />
+        ))}
+      </View>
+      <Text className="mt-1 text-center text-xs font-medium" style={{ color: subColor }}>
+        Charging up · syncing live Solana &amp; market data...
+      </Text>
+    </View>
   )
 }

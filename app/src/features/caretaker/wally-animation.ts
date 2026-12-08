@@ -12,6 +12,7 @@ export const WALLY_ANIMATION_NAMES = [
   'Sad',
   'Angry',
   'Sleep',
+  'WakeUp',
   'Blink',
 ] as const
 
@@ -34,6 +35,14 @@ export function shouldShowMouth(animation: WallyAnimationName): boolean {
 
 export function shouldShowTears(animation: WallyAnimationName): boolean {
   return EXPRESSIONS_WITH_TEARS.has(animation)
+}
+
+export function shouldShowBattery(animation: WallyAnimationName): boolean {
+  return animation === 'Sleep' || animation === 'WakeUp'
+}
+
+export function shouldShowCharger(animation: WallyAnimationName): boolean {
+  return animation === 'Sleep' || animation === 'WakeUp'
 }
 
 export function getTapQuip(tapCount: number): { headline: string; message: string } {

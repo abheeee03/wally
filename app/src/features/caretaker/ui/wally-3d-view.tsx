@@ -7,7 +7,13 @@ import * as THREE from 'three'
 
 import { loadWallyGlbModel } from '@/features/caretaker/lib/load-glb-model'
 import type { WallyMood } from '@/features/caretaker/types'
-import { shouldShowMouth, shouldShowTears, type WallyAnimationName } from '@/features/caretaker/wally-animation'
+import {
+  shouldShowBattery,
+  shouldShowCharger,
+  shouldShowMouth,
+  shouldShowTears,
+  type WallyAnimationName,
+} from '@/features/caretaker/wally-animation'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 
 export type FaceFeatureOverride = 'auto' | 'show' | 'hide'
@@ -48,10 +54,11 @@ export function Wally3DView({
   const { isDark, tintColor } = useTheme()
   const [isModelReady, setIsModelReady] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [activeClipLabel, setActiveClipLabel] = useState<string>('Idle')
+  const [activeClipLabel, setActiveClipLabel] = useState<string>(animationName)
 
   const baseAnimationRef = useRef<WallyAnimationName>(animationName)
-  const activeClipRef = useRef<WallyAnimationName>('Idle')
+  const prevBaseAnimationRef = useRef<WallyAnimationName>(animationName)
+  const activeClipRef = useRef<WallyAnimationName>(animationName)
   const pendingOneShotRef = useRef<{ name: WallyAnimationName; nonce: number | string } | null>(oneShotTrigger ?? null)
   const lastPlayedNonceRef = useRef<number | string | null>(null)
   const mouthOverrideRef = useRef<FaceFeatureOverride>(mouthOverride)
@@ -159,28 +166,41 @@ export function Wally3DView({
     setActiveClipLabel(name)
   }
 
-  // Smoothly transition whenever target animationName changes
+  // Coordinate target animationName and one-shot reactions without racing Sleep -> WakeUp -> Idle
   useEffect(() => {
+    const prevBase = prevBaseAnimationRef.current
+    prevBaseAnimationRef.current = animationName
     baseAnimationRef.current = animationName
-    if (actionsRef.current.size > 0) {
+
+    const isFreshOneShot =
+      oneShotTrigger !== undefined && oneShotTrigger !== null && oneShotTrigger.nonce !== lastPlayedNonceRef.current
+
+    if (oneShotTrigger && isFreshOneShot) {
+      pendingOneShotRef.current = oneShotTrigger
+    } else if (!oneShotTrigger) {
+      pendingOneShotRef.current = null
+    }
+
+    if (actionsRef.current.size === 0) return
+
+    if (oneShotTrigger && isFreshOneShot) {
+      lastPlayedNonceRef.current = oneShotTrigger.nonce
+      pendingOneShotRef.current = null
+      if (oneShotTrigger.name === 'Idle') {
+        playClip('Idle', false, 0.3)
+      } else {
+        const fade = oneShotTrigger.name === 'WakeUp' ? 0.14 : 0.25
+        playClip(oneShotTrigger.name, true, fade)
+      }
+      return
+    }
+
+    if (prevBase === 'Sleep' && animationName !== 'Sleep' && animationName !== 'WakeUp') {
+      playClip('WakeUp', true, 0.14)
+    } else if (prevBase !== animationName) {
       playClip(animationName, false)
     }
-  }, [animationName])
-
-  // Play one-shot reaction animation when triggered (e.g. data loaded or user taps Wally)
-  useEffect(() => {
-    pendingOneShotRef.current = oneShotTrigger ?? null
-    if (!oneShotTrigger || actionsRef.current.size === 0) return
-    if (oneShotTrigger.nonce === lastPlayedNonceRef.current) return
-
-    lastPlayedNonceRef.current = oneShotTrigger.nonce
-    pendingOneShotRef.current = null
-    if (oneShotTrigger.name === 'Idle') {
-      playClip('Idle', false, 0.3)
-    } else {
-      playClip(oneShotTrigger.name, true, 0.25)
-    }
-  }, [oneShotTrigger])
+  }, [animationName, oneShotTrigger])
 
   // Update rim light accent color for current mood
   useEffect(() => {
@@ -228,8 +248,8 @@ export function Wally3DView({
 
       const scene = new THREE.Scene()
       const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100)
-      camera.position.set(0, 0.18, cameraZRef.current)
-      camera.lookAt(0, 0.04, 0)
+      camera.position.set(0, 0.1, cameraZRef.current)
+      camera.lookAt(0, -0.05, 0)
 
       const ambientLight = new THREE.AmbientLight(0xffffff, 1.4)
       scene.add(ambientLight)
@@ -272,8 +292,9 @@ export function Wally3DView({
         playClip(baseAnimationRef.current, false, CROSSFADE_SECONDS)
       })
 
-      // Start on Idle eyes with no mouth, then transition smoothly to queued one-shot or target state
-      playClip('Idle', false, 0.15)
+      // Start directly in the requested base state (e.g. Sleep when waking on open, or Idle)
+      const initialBase = baseAnimationRef.current
+      playClip(initialBase, false, 0.12)
       const queuedOneShot = pendingOneShotRef.current
       if (queuedOneShot && queuedOneShot.nonce !== lastPlayedNonceRef.current && queuedOneShot.name !== 'Idle') {
         setTimeout(() => {
@@ -286,15 +307,10 @@ export function Wally3DView({
           ) {
             lastPlayedNonceRef.current = latestPending.nonce
             pendingOneShotRef.current = null
-            playClip(latestPending.name, true, CROSSFADE_SECONDS)
+            const fade = latestPending.name === 'WakeUp' ? 0.14 : CROSSFADE_SECONDS
+            playClip(latestPending.name, true, fade)
           }
-        }, 450)
-      } else if (baseAnimationRef.current !== 'Idle') {
-        setTimeout(() => {
-          if (mountedRef.current && baseAnimationRef.current !== 'Idle') {
-            playClip(baseAnimationRef.current, false, CROSSFADE_SECONDS)
-          }
-        }, 450)
+        }, 250)
       }
       setIsModelReady(true)
 
@@ -354,6 +370,45 @@ export function Wally3DView({
             loaded.tearRightNode.scale.set(tearScaleFactor, tearScaleFactor * 1.06, tearScaleFactor)
           }
           loaded.tearRightNode.visible = tearScaleFactor > 0.015
+        }
+
+        // Gate Sleep/WakeUp battery & charger visibility cleanly so 0.001 keyframes never leave specks
+        const showBattery = shouldShowBattery(activeName)
+        const showCharger = shouldShowCharger(activeName)
+        if (loaded.batteryGroupNode) {
+          loaded.batteryGroupNode.visible = showBattery && loaded.batteryGroupNode.scale.x > 0.02
+          if (!showBattery) {
+            loaded.batteryGroupNode.scale.setScalar(0)
+          }
+        }
+        for (const barNode of loaded.batteryBarNodes) {
+          barNode.visible = showBattery && barNode.scale.x > 0.02
+        }
+        if (loaded.chargerRootNode) {
+          loaded.chargerRootNode.visible = showCharger && loaded.chargerRootNode.scale.x > 0.02
+          if (!showCharger) {
+            loaded.chargerRootNode.scale.setScalar(0)
+          }
+        }
+        if (loaded.chargerPlugNode) {
+          loaded.chargerPlugNode.visible = showCharger && loaded.chargerPlugNode.scale.x > 0.02
+        }
+        if (loaded.cableNode) {
+          loaded.cableNode.visible = showCharger && loaded.cableNode.scale.x > 0.02
+        }
+        if (loaded.eyeLeftNode) {
+          const hideForSleep = showBattery && loaded.eyeLeftNode.scale.x < 0.02
+          loaded.eyeLeftNode.visible = !hideForSleep
+          if (!showBattery && loaded.eyeLeftNode.scale.x < 0.02) {
+            loaded.eyeLeftNode.scale.set(1, 1, 1)
+          }
+        }
+        if (loaded.eyeRightNode) {
+          const hideForSleep = showBattery && loaded.eyeRightNode.scale.x < 0.02
+          loaded.eyeRightNode.visible = !hideForSleep
+          if (!showBattery && loaded.eyeRightNode.scale.x < 0.02) {
+            loaded.eyeRightNode.scale.set(1, 1, 1)
+          }
         }
 
         // Smoothly interpolate accelerometer tilt + subtle idle breathing float

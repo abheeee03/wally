@@ -8,6 +8,14 @@ import { Chip } from 'heroui-native/chip'
 import { useToast } from 'heroui-native/toast'
 import { type ComponentProps, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
@@ -32,7 +40,7 @@ import { CryptoNewsSection } from '@/features/caretaker/ui/crypto-news-section'
 import { DialogueChips } from '@/features/caretaker/ui/dialogue-chips'
 import { TrendingPoolsSection } from '@/features/caretaker/ui/trending-pools-section'
 import { Wally3DView } from '@/features/caretaker/ui/wally-3d-view'
-import { SkyGradientBackdrop, StaggeredTopLine } from '@/features/caretaker/ui/wally-hero-backdrop'
+import { AnimatedZzzText, SkyGradientBackdrop, StaggeredTopLine } from '@/features/caretaker/ui/wally-hero-backdrop'
 import {
   pickReactionAnimation,
   resolveWallyAnimation,
@@ -56,6 +64,7 @@ interface OverviewMetricItem {
   value: string
   unit?: string
   unitColor?: string
+  isLoading?: boolean
   onPress?: () => void
 }
 
@@ -80,6 +89,34 @@ function shortenSentimentLabel(label: string): string {
   return label
 }
 
+function OverviewBoxSkeleton({ isDark }: { isDark: boolean }) {
+  const pulse = useSharedValue(0.45)
+
+  useEffect(() => {
+    pulse.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 700, easing: Easing.inOut(Easing.quad) }),
+        withTiming(0.45, { duration: 700, easing: Easing.inOut(Easing.quad) }),
+      ),
+      -1,
+      false,
+    )
+  }, [pulse])
+
+  const shimmerStyle = useAnimatedStyle(() => ({
+    opacity: pulse.value,
+  }))
+
+  const skeletonColor = isDark ? '#27272A' : '#E2E8F0'
+
+  return (
+    <Animated.View className="mt-2.5 flex-row items-center gap-2" style={shimmerStyle}>
+      <View className="h-5 w-5 rounded-full" style={{ backgroundColor: skeletonColor }} />
+      <View className="h-6 flex-1 rounded-lg" style={{ backgroundColor: skeletonColor, maxWidth: 96 }} />
+    </Animated.View>
+  )
+}
+
 function OverviewMetricBox({ isDark, item }: { isDark: boolean; item: OverviewMetricItem }) {
   return (
     <Pressable
@@ -91,29 +128,34 @@ function OverviewMetricBox({ isDark, item }: { isDark: boolean; item: OverviewMe
         {
           backgroundColor: isDark ? '#141418' : '#FFFFFF',
           borderColor: isDark ? '#27272A' : '#E6EEF6',
+          minHeight: 84,
         },
       ]}
     >
       <Text className="text-xs font-semibold text-neutral-500 dark:text-neutral-400" numberOfLines={1}>
         {item.title}
       </Text>
-      <View className="mt-2.5 flex-row items-center gap-2">
-        <Ionicons color={item.iconColor} name={item.icon} size={20} />
-        <View className="flex-1 flex-row items-end gap-1">
-          <Text className="text-2xl font-bold leading-none text-neutral-900 dark:text-white" numberOfLines={1}>
-            {item.value}
-          </Text>
-          {item.unit ? (
-            <Text
-              className="pb-0.5 text-xs font-semibold"
-              numberOfLines={1}
-              style={{ color: item.unitColor ?? (isDark ? '#A1A1AA' : '#64748B') }}
-            >
-              {item.unit}
+      {item.isLoading ? (
+        <OverviewBoxSkeleton isDark={isDark} />
+      ) : (
+        <View className="mt-2.5 flex-row items-center gap-2">
+          <Ionicons color={item.iconColor} name={item.icon} size={20} />
+          <View className="flex-1 flex-row items-end gap-1">
+            <Text className="text-2xl font-bold leading-none text-neutral-900 dark:text-white" numberOfLines={1}>
+              {item.value}
             </Text>
-          ) : null}
+            {item.unit ? (
+              <Text
+                className="pb-0.5 text-xs font-semibold"
+                numberOfLines={1}
+                style={{ color: item.unitColor ?? (isDark ? '#A1A1AA' : '#64748B') }}
+              >
+                {item.unit}
+              </Text>
+            ) : null}
+          </View>
         </View>
-      </View>
+      )}
     </Pressable>
   )
 }
@@ -143,6 +185,9 @@ export function CompanionDashboard({
   const [preferTapTrigger, setPreferTapTrigger] = useState(false)
   const [refreshEpoch, setRefreshEpoch] = useState(0)
   const [isCheckingIn, setIsCheckingIn] = useState(false)
+  const [sleepDoneForKey, setSleepDoneForKey] = useState<string | null>(null)
+  const [wakeDoneForKey, setWakeDoneForKey] = useState<string | null>(null)
+  const [stateCycleTick, setStateCycleTick] = useState(0)
 
   const connectedAddress = account ? String(account.address) : null
   const readAddress = connectedAddress ?? (isDemoEnabled ? DEMO_TRENCH_WALLET_ADDRESS : null)
@@ -184,6 +229,44 @@ export function CompanionDashboard({
   const isRentLoading = Boolean(connectedAddress) && rentScanQuery.isLoading
   const isPulseLoading = marketPulseQuery.isLoading
   const isInitialDataReady = !isWalletLoading && !isRentLoading && !isPulseLoading
+  const sleepKey = readAddress ?? 'anon'
+  const hasSleepBeatElapsed = sleepDoneForKey === sleepKey
+  const hasFinishedWakeTransition = wakeDoneForKey === sleepKey
+  const isSleepingPhase = !isInitialDataReady || !hasSleepBeatElapsed
+  const wakeStartedNonce = isSleepingPhase ? null : `wake:${sleepKey}`
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSleepDoneForKey(sleepKey)
+    }, 2200)
+    return () => clearTimeout(timer)
+  }, [sleepKey])
+
+  useEffect(() => {
+    if (!wakeStartedNonce) return
+    const timer = setTimeout(() => {
+      setWakeDoneForKey(sleepKey)
+    }, 2700)
+    return () => clearTimeout(timer)
+  }, [wakeStartedNonce, sleepKey])
+
+  // Alternate between the resolved wallet state expression and wide-open Idle on a steady cycle
+  useEffect(() => {
+    if (isSleepingPhase || !hasFinishedWakeTransition || !isInitialDataReady) return
+    const interval = setInterval(() => {
+      setStateCycleTick((t) => t + 1)
+    }, 5200)
+    return () => clearInterval(interval)
+  }, [isSleepingPhase, hasFinishedWakeTransition, isInitialDataReady])
+
+  // Return to the alternating wallet state cycle shortly after a manual tap reaction
+  useEffect(() => {
+    if (!preferTapTrigger) return
+    const timer = setTimeout(() => {
+      setPreferTapTrigger(false)
+    }, 3400)
+    return () => clearTimeout(timer)
+  }, [preferTapTrigger, tapState?.count])
 
   const prevMoodRef = useRef<WallyMood>(moodResult.mood)
   useEffect(() => {
@@ -196,8 +279,19 @@ export function CompanionDashboard({
     }
   }, [moodResult.mood, playCelebrateSound])
 
-  // First keep Wally in Idle while loading; once wallet/market data arrives, play state expression once then return to Idle.
+  // Stay in Sleep while charging / fetching initial data; trigger WakeUp -> Idle once data arrives, then optional mood expression.
   const autoStateTrigger = useMemo<{ name: WallyAnimationName; nonce: string } | null>(() => {
+    if (isSleepingPhase) return null
+
+    if (!hasFinishedWakeTransition) {
+      return wakeStartedNonce
+        ? {
+            name: 'WakeUp',
+            nonce: wakeStartedNonce,
+          }
+        : null
+    }
+
     if (isCelebrating) {
       return {
         name: 'Wave',
@@ -215,16 +309,20 @@ export function CompanionDashboard({
       isExtremeFear: (marketPulseQuery.data?.fearAndGreed.value ?? 50) <= 25,
     })
 
-    if (stateAnim === 'Idle') return null
+    if (stateAnim === 'Idle' || stateAnim === 'Sleep') return null
     return {
       name: stateAnim,
-      nonce: `state:${readAddress ?? 'anon'}:${refreshEpoch}:${stateAnim}`,
+      nonce: `state:${readAddress ?? 'anon'}:${refreshEpoch}:${stateAnim}:${stateCycleTick}`,
     }
   }, [
+    isSleepingPhase,
+    hasFinishedWakeTransition,
+    wakeStartedNonce,
     isCelebrating,
     isInitialDataReady,
     readAddress,
     refreshEpoch,
+    stateCycleTick,
     moodResult.mood,
     evaluation.score,
     rentScanQuery.data?.emptyAccountCount,
@@ -232,13 +330,21 @@ export function CompanionDashboard({
   ])
 
   const activeOneShotTrigger = useMemo<{ name: WallyAnimationName; nonce: number | string } | null>(() => {
+    if (isSleepingPhase) return null
     if (preferTapTrigger && tapState) {
       return tapState.trigger
     }
     return autoStateTrigger
-  }, [preferTapTrigger, tapState, autoStateTrigger])
+  }, [isSleepingPhase, preferTapTrigger, tapState, autoStateTrigger])
 
   function handleTapWally() {
+    if (isSleepingPhase) {
+      if (isInitialDataReady) {
+        setSleepDoneForKey(sleepKey)
+      }
+      triggerTapHaptic()
+      return
+    }
     const nextCount = (tapState?.count ?? 0) + 1
     setTapState({
       count: nextCount,
@@ -430,6 +536,12 @@ export function CompanionDashboard({
     fearAndGreed,
   ])
 
+  const isOverviewPortfolioLoading =
+    !isInitialDataReady || (Boolean(readAddress) && (walletSummaryQuery.isLoading || walletSummaryQuery.isFetching))
+  const isOverviewRentLoading =
+    !isInitialDataReady || (Boolean(connectedAddress) && (rentScanQuery.isLoading || rentScanQuery.isFetching))
+  const isOverviewPulseLoading = !isInitialDataReady || marketPulseQuery.isLoading || marketPulseQuery.isFetching
+
   const overviewItems: OverviewMetricItem[] = [
     {
       key: 'portfolio',
@@ -439,6 +551,7 @@ export function CompanionDashboard({
       value: readAddress && walletSummaryQuery.data ? formatCompactUsd(totalUsd) : '—',
       unit: readAddress && walletSummaryQuery.data ? formatSignedUsd(unrealizedPnl) : undefined,
       unitColor: unrealizedPnl >= 0 ? (isDark ? '#34D399' : '#059669') : isDark ? '#FB7185' : '#E11D48',
+      isLoading: isOverviewPortfolioLoading,
       onPress: () => router.push('./portfolio'),
     },
     {
@@ -448,6 +561,7 @@ export function CompanionDashboard({
       iconColor: '#F59E0B',
       value: connectedAddress && rentScanQuery.data ? reclaimableSol.toFixed(3) : '—',
       unit: 'SOL',
+      isLoading: isOverviewRentLoading,
       onPress: () => router.push('./reclaim'),
     },
     {
@@ -465,6 +579,7 @@ export function CompanionDashboard({
           : isDark
             ? '#34D399'
             : '#059669',
+      isLoading: isOverviewPortfolioLoading,
       onPress: () => router.push('./portfolio'),
     },
     {
@@ -474,11 +589,13 @@ export function CompanionDashboard({
       iconColor: '#EF4444',
       value: fearAndGreed ? `${fearAndGreed.value}` : '—',
       unit: fearAndGreed ? shortenSentimentLabel(fearAndGreed.label) : 'F&G',
+      isLoading: isOverviewPulseLoading,
       onPress: handleRefreshAll,
     },
   ]
 
-  const skyMood = !account && !isDemoEnabled ? 'sleeping' : moodResult.mood
+  const skyMood = !account && !isDemoEnabled ? 'sleeping' : isSleepingPhase ? 'sleeping' : moodResult.mood
+  const targetAnimation: WallyAnimationName = isSleepingPhase ? 'Sleep' : 'Idle'
 
   const pageBgColor = isDark ? '#09090B' : '#F4F8FC'
 
@@ -492,39 +609,43 @@ export function CompanionDashboard({
       <View className="relative pb-6" style={{ paddingTop: insets.top + 16 }}>
         <SkyGradientBackdrop isDark={isDark} />
 
-        {/* Top Wally Talks greeting — staggered one-by-one Reanimated reveal */}
-        <View className="items-center px-6 pt-4">
-          <StaggeredTopLine
-            className="text-base font-semibold"
-            delayMs={150}
-            style={{ color: isDark ? '#BAE6FD' : '#334155' }}
-            text={wallyGreeting}
-            triggerKey={`greet:${readAddress ?? 'anon'}:${refreshEpoch}`}
-          />
-          <StaggeredTopLine
-            className="mt-1 text-center text-2xl font-extrabold tracking-tight"
-            delayMs={650}
-            style={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
-            text={wallyTalkHeadline}
-            triggerKey={`head:${readAddress ?? 'anon'}:${refreshEpoch}:${wallyTalkHeadline}`}
-          />
-          {wallyTalkSubline ? (
+        {/* Top Wally Talks greeting — animated Zzz while sleeping, then staggered dialogue once API data loads */}
+        {isSleepingPhase ? (
+          <AnimatedZzzText isDark={isDark} />
+        ) : (
+          <View className="items-center justify-center px-6 pt-4" style={{ minHeight: 92 }}>
             <StaggeredTopLine
-              className="mt-1 text-center text-xs font-medium"
-              delayMs={1150}
-              style={{ color: isDark ? '#94A3B8' : '#475569' }}
-              text={wallyTalkSubline}
-              triggerKey={`sub:${readAddress ?? 'anon'}:${refreshEpoch}:${wallyTalkSubline}`}
+              className="text-base font-semibold"
+              delayMs={150}
+              style={{ color: isDark ? '#BAE6FD' : '#334155' }}
+              text={wallyGreeting}
+              triggerKey={`greet:${readAddress ?? 'anon'}:${refreshEpoch}:${wakeStartedNonce ?? '0'}`}
             />
-          ) : null}
-        </View>
+            <StaggeredTopLine
+              className="mt-1 text-center text-2xl font-extrabold tracking-tight"
+              delayMs={650}
+              style={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
+              text={wallyTalkHeadline}
+              triggerKey={`head:${readAddress ?? 'anon'}:${refreshEpoch}:${wallyTalkHeadline}`}
+            />
+            {wallyTalkSubline ? (
+              <StaggeredTopLine
+                className="mt-1 text-center text-xs font-medium"
+                delayMs={1150}
+                style={{ color: isDark ? '#94A3B8' : '#475569' }}
+                text={wallyTalkSubline}
+                triggerKey={`sub:${readAddress ?? 'anon'}:${refreshEpoch}:${wallyTalkSubline}`}
+              />
+            ) : null}
+          </View>
+        )}
 
         {/* Larger centered 3D Wally seamlessly floating over gradient */}
-        <View className="mt-2">
+        <View className="mt-1">
           <Wally3DView
-            animationName="Idle"
-            cameraZ={3.35}
-            height={305}
+            animationName={targetAnimation}
+            cameraZ={3.65}
+            height={325}
             mood={skyMood}
             oneShotTrigger={activeOneShotTrigger}
             onPressWally={handleTapWally}
@@ -533,8 +654,8 @@ export function CompanionDashboard({
           />
         </View>
 
-        {/* Overview 2x2 boxes pushed slightly lower */}
-        <View className="mt-4 px-4" style={{ gap: 14 }}>
+        {/* Overview 2x2 boxes */}
+        <View className="mt-2 px-4" style={{ gap: 14 }}>
           <Text className="text-2xl font-bold text-neutral-900 dark:text-white">Overview</Text>
 
           <View className="flex-row" style={{ gap: 12 }}>

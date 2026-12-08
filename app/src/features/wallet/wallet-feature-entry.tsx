@@ -80,8 +80,8 @@ export function WalletFeatureEntry() {
         <View className="my-2">
           <Wally3DView
             animationName="Idle"
-            cameraZ={3.35}
-            height={295}
+            cameraZ={3.6}
+            height={310}
             mood="sleeping"
             oneShotTrigger={tapState?.trigger ?? null}
             onPressWally={handleTapIdleWally}
