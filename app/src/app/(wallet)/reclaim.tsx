@@ -13,6 +13,7 @@ import { triggerCelebration } from '@/features/caretaker/celebration-store'
 import { useMarketPulse, useRentScan, useWalletSummary } from '@/features/caretaker/data-access/use-wally-data'
 import { $demoWalletEnabled, DEMO_TRENCH_WALLET_ADDRESS } from '@/features/caretaker/demo-wallet'
 import { evaluateWalletHealth } from '@/features/caretaker/health-engine'
+import { maybePromptGuardAfterWin } from '@/features/notifications/use-notification-lifecycle'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { chunkRentAccounts, executeReclaimRentTransactions } from '@/features/rent/build-close-tx'
 import { executeDailyCheckInTransaction } from '@/features/rent/checkin-tx'
@@ -71,6 +72,7 @@ export default function ReclaimScreen() {
         placement: 'bottom',
         variant: 'success',
       })
+      void maybePromptGuardAfterWin(toast)
     } catch (error) {
       toast.show({
         description: formatError(error),
@@ -104,6 +106,7 @@ export default function ReclaimScreen() {
         placement: 'bottom',
         variant: 'success',
       })
+      void maybePromptGuardAfterWin(toast)
     } catch (error) {
       toast.show({
         description: formatError(error),

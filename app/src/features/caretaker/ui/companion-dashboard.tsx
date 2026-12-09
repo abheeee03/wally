@@ -37,6 +37,10 @@ import {
   useWallyAudio,
 } from '@/features/caretaker/lib/feedback'
 import { buildDialogueChipReply, resolveCaretakerMood } from '@/features/caretaker/mood-mapper'
+import { getAlertState, setAlertState } from '@/features/notifications/alert-state'
+import { buildOpenedSnapshot } from '@/features/notifications/diff-engine'
+import { syncDailyCheckInSchedule } from '@/features/notifications/notification-service'
+import { maybePromptGuardAfterWin } from '@/features/notifications/use-notification-lifecycle'
 import type { DialogueChipKind, WallyMood } from '@/features/caretaker/types'
 import { CryptoNewsSection } from '@/features/caretaker/ui/crypto-news-section'
 import { DialogueChips } from '@/features/caretaker/ui/dialogue-chips'
@@ -510,6 +514,7 @@ export function CompanionDashboard({
           placement: 'bottom',
           variant: 'success',
         })
+        void maybePromptGuardAfterWin(toast)
       } catch (error) {
         toast.show({
           description: formatError(error),
@@ -584,6 +589,26 @@ export function CompanionDashboard({
     poolSafetyPct,
     fearAndGreed,
   ])
+
+  // Refresh local alert snapshot whenever user inspects live data so Wally never nags about viewed state
+  useEffect(() => {
+    if (!isInitialDataReady || !readAddress) return
+
+    void getAlertState()
+      .then((prevState) =>
+        setAlertState(
+          buildOpenedSnapshot({
+            address: readAddress,
+            prevState,
+            walletSummary: walletSummaryQuery.data ?? null,
+            rentScan: rentScanQuery.data ?? null,
+            articles: newsQuery.data?.articles ?? [],
+          }),
+        ),
+      )
+      .then(() => syncDailyCheckInSchedule())
+      .catch(() => {})
+  }, [isInitialDataReady, readAddress, walletSummaryQuery.data, rentScanQuery.data, newsQuery.data?.articles])
 
   const wallyGreeting = useMemo(() => {
     if (account) {

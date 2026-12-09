@@ -13,6 +13,7 @@ import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { ShellUiThemeSwitcher } from '@/features/shell/ui/shell-ui-theme-switcher'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { WalletFeatureAccount } from '@/features/wallet/wallet-feature-account'
+import { CaretakerAlertsCard } from '@/features/notifications/ui/caretaker-alerts-card'
 import { resetWallyWidget } from '@/features/widget/sync-widget'
 import { WidgetSettingsCard } from '@/features/widget/widget-settings-card'
 import packageJson from '../../../package.json'
@@ -55,6 +56,8 @@ export function SettingsFeatureEntry() {
         </Card>
 
         <WidgetSettingsCard refreshKey={`${Boolean(wallet.account)}:${isDemoEnabled}`} />
+
+        <CaretakerAlertsCard />
 
         <Link asChild href="/settings/cluster">
           <Pressable accessibilityRole="button">

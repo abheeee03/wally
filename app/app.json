@@ -3,21 +3,20 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundImage": "./assets/icon/adaptive-background.png",
+        "foregroundImage": "./assets/icon/adaptive-icon.png"
       },
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
-      "package": "com.anonymous.wally",
+      "package": "com.abheeee03.wally",
       "predictiveBackGestureEnabled": false
     },
     "experiments": {
       "reactCompiler": true,
       "typedRoutes": true
     },
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/icon/icon.png",
     "ios": {
       "icon": "./assets/expo.icon"
     },
@@ -47,6 +46,18 @@
       "expo-audio",
       "expo-asset",
       [
+        "expo-notifications",
+        {
+          "color": "#2563EB",
+          "defaultChannel": "caretaker-risk",
+          "enableBackgroundRemoteNotifications": false,
+          "sounds": [
+            "./assets/sounds/alert.wav",
+            "./assets/sounds/chirp.wav"
+          ]
+        }
+      ],
+      [
         "react-native-android-widget",
         {
           "widgets": [
@@ -63,7 +74,8 @@
             }
           ]
         }
-      ]
+      ],
+      "expo-background-task"
     ],
     "scheme": "wally",
     "slug": "wally",

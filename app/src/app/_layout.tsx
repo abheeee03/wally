@@ -15,6 +15,7 @@ import * as SplashScreen from 'expo-splash-screen'
 import { Tabs } from 'expo-router/js-tabs'
 import { useEffect } from 'react'
 import { AppProviders } from '@/features/core/data-access/app-providers'
+import '@/features/notifications/background-monitor'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 
 void SplashScreen.preventAutoHideAsync()

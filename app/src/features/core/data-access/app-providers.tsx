@@ -8,6 +8,7 @@ import type { PropsWithChildren, ReactNode } from 'react'
 
 import { ClusterProvider, useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { createClusterProps } from '@/features/cluster/data-access/create-cluster-props'
+import { NotificationLifecycleBridge } from '@/features/notifications/use-notification-lifecycle'
 import { ShellUiThemeStatusBar } from '@/features/shell/ui/shell-ui-theme-status-bar'
 
 const identity: AppIdentity = { name: 'Wally', uri: 'wally://wally' }
@@ -34,6 +35,7 @@ function AppWalletProviders({ children }: PropsWithChildren) {
   return (
     <MobileWalletProvider cluster={cluster} identity={identity}>
       <View className="flex-1 bg-white dark:bg-black">
+        <NotificationLifecycleBridge />
         {children}
         <ShellUiThemeStatusBar />
       </View>

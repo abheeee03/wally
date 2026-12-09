@@ -32,7 +32,7 @@ function formatLiquidity(liquidityUsd: number): string {
 }
 
 export default function PortfolioScreen() {
-  const { inspectMint } = useLocalSearchParams<{ inspectMint?: string }>()
+  const { inspectMint, mint } = useLocalSearchParams<{ inspectMint?: string; mint?: string }>()
   const { account } = useMobileWallet()
   const isDemoEnabled = useStore($demoWalletEnabled)
   const { tintColor } = useTheme()
@@ -46,16 +46,19 @@ export default function PortfolioScreen() {
   const [manualMint, setManualMint] = useState<string | null>(null)
   const [dismissedInspectMint, setDismissedInspectMint] = useState<string | null>(null)
 
-  const selectedMint =
-    manualMint ??
-    (typeof inspectMint === 'string' && inspectMint.length > 0 && inspectMint !== dismissedInspectMint
+  const deepLinkedMint =
+    typeof inspectMint === 'string' && inspectMint.length > 0
       ? inspectMint
-      : null)
+      : typeof mint === 'string' && mint.length > 0
+        ? mint
+        : null
+
+  const selectedMint = manualMint ?? (deepLinkedMint && deepLinkedMint !== dismissedInspectMint ? deepLinkedMint : null)
 
   function handleCloseModal() {
     setManualMint(null)
-    if (typeof inspectMint === 'string' && inspectMint.length > 0) {
-      setDismissedInspectMint(inspectMint)
+    if (deepLinkedMint) {
+      setDismissedInspectMint(deepLinkedMint)
     }
   }
 
