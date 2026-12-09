@@ -43,6 +43,7 @@ export default function ExpressionsScreen() {
   const [selectedMood, setSelectedMood] = useState<WallyMood>('happy')
   const [mouthOverride, setMouthOverride] = useState<FaceFeatureOverride>('auto')
   const [tearsOverride, setTearsOverride] = useState<FaceFeatureOverride>('auto')
+  const [questionFace, setQuestionFace] = useState(false)
   const [isAutoCycling, setIsAutoCycling] = useState(false)
   const [tapCount, setTapCount] = useState(0)
   const [oneShotTrigger, setOneShotTrigger] = useState<{
@@ -93,6 +94,7 @@ export default function ExpressionsScreen() {
         mouthOverride={mouthOverride}
         onPressWally={handleTapWally}
         oneShotTrigger={oneShotTrigger}
+        questionFace={questionFace}
         tearsOverride={tearsOverride}
       />
 
@@ -140,6 +142,17 @@ export default function ExpressionsScreen() {
             variant="outline"
           >
             <Button.Label>{`Tears: ${tearsOverride}`}</Button.Label>
+          </Button>
+          <Button
+            className="flex-1"
+            onPress={() => {
+              triggerChipHaptic()
+              setQuestionFace((prev) => !prev)
+            }}
+            size="sm"
+            variant={questionFace ? 'primary' : 'outline'}
+          >
+            <Button.Label>{questionFace ? 'Face: ?' : 'Face: Eyes'}</Button.Label>
           </Button>
         </View>
       </Card>

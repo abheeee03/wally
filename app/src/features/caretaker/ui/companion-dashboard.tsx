@@ -19,6 +19,8 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
+import { getBriefSignalSummary, pickWallyBriefReadout } from '@/features/caretaker/brief-me'
+import { $briefIndex, $latestBriefReadout, setLatestBriefReadout } from '@/features/caretaker/brief-me-store'
 import { $isCelebrating, triggerCelebration } from '@/features/caretaker/celebration-store'
 import {
   useCryptoNews,
@@ -38,6 +40,7 @@ import { buildDialogueChipReply, resolveCaretakerMood } from '@/features/caretak
 import type { DialogueChipKind, WallyMood } from '@/features/caretaker/types'
 import { CryptoNewsSection } from '@/features/caretaker/ui/crypto-news-section'
 import { DialogueChips } from '@/features/caretaker/ui/dialogue-chips'
+import { QuickActionTray } from '@/features/caretaker/ui/quick-action-tray'
 import { TrendingPoolsSection } from '@/features/caretaker/ui/trending-pools-section'
 import { Wally3DView } from '@/features/caretaker/ui/wally-3d-view'
 import { AnimatedZzzText, SkyGradientBackdrop, StaggeredTopLine } from '@/features/caretaker/ui/wally-hero-backdrop'
@@ -53,6 +56,7 @@ import { useTheme } from '@/features/shell/data-access/use-theme'
 import { useGetPrimarySkrDomain } from '@/features/wallet/data-access/use-get-primary-skr-domain'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { formatError } from '@/features/wallet/util/format-error'
+import { syncWallyWidgetData } from '@/features/widget/sync-widget'
 
 type IoniconName = ComponentProps<typeof Ionicons>['name']
 
@@ -173,11 +177,16 @@ export function CompanionDashboard({
   const insets = useSafeAreaInsets()
   const { isDark, tintColor } = useTheme()
   const { toast } = useToast()
-  const { playTapSound, playCelebrateSound } = useWallyAudio()
+  const { playTapSound, playCelebrateSound, playChirpSound } = useWallyAudio()
 
   const isDemoEnabled = useStore($demoWalletEnabled)
   const isCelebrating = useStore($isCelebrating)
+  const latestBriefReadout = useStore($latestBriefReadout)
+  const briefIndex = useStore($briefIndex)
   const [activeChip, setActiveChip] = useState<DialogueChipKind | null>(null)
+  const [showQuickActions, setShowQuickActions] = useState(false)
+  const [isBriefScanning, setIsBriefScanning] = useState(false)
+  const [wiggleNonce, setWiggleNonce] = useState(0)
   const [tapState, setTapState] = useState<{
     count: number
     trigger: { name: WallyAnimationName; nonce: number }
@@ -188,6 +197,38 @@ export function CompanionDashboard({
   const [sleepDoneForKey, setSleepDoneForKey] = useState<string | null>(null)
   const [wakeDoneForKey, setWakeDoneForKey] = useState<string | null>(null)
   const [stateCycleTick, setStateCycleTick] = useState(0)
+  const briefNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const wiggleRotate = useSharedValue(0)
+  const wiggleScale = useSharedValue(1)
+
+  useEffect(() => {
+    if (wiggleNonce === 0) return
+    wiggleRotate.value = withSequence(
+      withTiming(-6, { duration: 75, easing: Easing.inOut(Easing.quad) }),
+      withTiming(6, { duration: 90, easing: Easing.inOut(Easing.quad) }),
+      withTiming(-4.5, { duration: 85, easing: Easing.inOut(Easing.quad) }),
+      withTiming(4.5, { duration: 85, easing: Easing.inOut(Easing.quad) }),
+      withTiming(0, { duration: 90, easing: Easing.out(Easing.quad) }),
+    )
+    wiggleScale.value = withSequence(
+      withTiming(1.04, { duration: 150, easing: Easing.out(Easing.quad) }),
+      withTiming(1, { duration: 240, easing: Easing.out(Easing.quad) }),
+    )
+  }, [wiggleNonce, wiggleRotate, wiggleScale])
+
+  useEffect(() => {
+    return () => {
+      if (briefNavTimerRef.current) {
+        clearTimeout(briefNavTimerRef.current)
+        briefNavTimerRef.current = null
+      }
+    }
+  }, [])
+
+  const wallyWiggleStyle = useAnimatedStyle(() => ({
+    transform: [{ rotateZ: `${wiggleRotate.value}deg` }, { scale: wiggleScale.value }],
+  }))
 
   const connectedAddress = account ? String(account.address) : null
   const readAddress = connectedAddress ?? (isDemoEnabled ? DEMO_TRENCH_WALLET_ADDRESS : null)
@@ -331,11 +372,12 @@ export function CompanionDashboard({
 
   const activeOneShotTrigger = useMemo<{ name: WallyAnimationName; nonce: number | string } | null>(() => {
     if (isSleepingPhase) return null
+    if (showQuickActions && !isBriefScanning) return null
     if (preferTapTrigger && tapState) {
       return tapState.trigger
     }
     return autoStateTrigger
-  }, [isSleepingPhase, preferTapTrigger, tapState, autoStateTrigger])
+  }, [isSleepingPhase, showQuickActions, isBriefScanning, preferTapTrigger, tapState, autoStateTrigger])
 
   function handleTapWally() {
     if (isSleepingPhase) {
@@ -345,18 +387,68 @@ export function CompanionDashboard({
       triggerTapHaptic()
       return
     }
-    const nextCount = (tapState?.count ?? 0) + 1
-    setTapState({
-      count: nextCount,
-      trigger: { name: pickReactionAnimation(nextCount), nonce: nextCount },
-    })
-    setPreferTapTrigger(true)
+    const nextOpen = !showQuickActions
+    setShowQuickActions(nextOpen)
+    if (nextOpen) {
+      setPreferTapTrigger(false)
+    } else {
+      const nextCount = (tapState?.count ?? 0) + 1
+      setTapState({
+        count: nextCount,
+        trigger: { name: pickReactionAnimation(nextCount), nonce: nextCount },
+      })
+      setPreferTapTrigger(true)
+    }
     triggerTapHaptic()
     playTapSound()
   }
 
+  function handlePressBriefMe() {
+    if (isBriefScanning) return
+    const nextReadout = pickWallyBriefReadout({
+      walletSummary: walletSummaryQuery.data ?? null,
+      evaluation,
+      marketPulse: marketPulseQuery.data ?? null,
+      articles: newsQuery.data?.articles ?? [],
+      rentScan: rentScanQuery.data ?? null,
+      index: briefIndex,
+    })
+
+    setLatestBriefReadout(nextReadout)
+    setIsBriefScanning(true)
+    setPreferTapTrigger(true)
+    const nextCount = (tapState?.count ?? 0) + 1
+    setTapState({
+      count: nextCount,
+      trigger: { name: 'Walk', nonce: nextCount },
+    })
+    setWiggleNonce((n) => n + 1)
+    triggerChipHaptic()
+    playChirpSound()
+
+    if (briefNavTimerRef.current) {
+      clearTimeout(briefNavTimerRef.current)
+    }
+    briefNavTimerRef.current = setTimeout(() => {
+      setIsBriefScanning(false)
+      setShowQuickActions(false)
+      router.push('./brief-me')
+    }, 550)
+  }
+
+  function handlePressPlaceholderAction(label: string) {
+    triggerChipHaptic()
+    toast.show({
+      description: `${label} is coming soon — tap Brief Me for a live CoinGecko & bag readout.`,
+      label: `${label} (Placeholder)`,
+      placement: 'bottom',
+      variant: 'default',
+    })
+  }
+
   function handleRefreshAll() {
     setPreferTapTrigger(false)
+    setLatestBriefReadout(null)
     setRefreshEpoch((e) => e + 1)
     triggerChipHaptic()
     void marketPulseQuery.refetch()
@@ -458,6 +550,41 @@ export function CompanionDashboard({
           : 0
       : null
 
+  useEffect(() => {
+    if (!isInitialDataReady || !readAddress) return
+
+    const poolSafe = poolSafetyPct === null ? true : poolSafetyPct >= 80
+    const poolSafetyText = poolSafetyPct !== null ? `${poolSafetyPct}% ${poolSafe ? 'Safe' : 'Risk'}` : '100% Safe'
+
+    void syncWallyWidgetData({
+      connected: true,
+      mood: moodResult.mood,
+      displayName,
+      portfolioUsd: walletSummaryQuery.data ? formatCompactUsd(totalUsd) : '—',
+      pnlText: walletSummaryQuery.data ? formatSignedUsd(unrealizedPnl) : '+$0.00',
+      pnlPositive: unrealizedPnl >= 0,
+      trappedRentSol: connectedAddress && rentScanQuery.data ? reclaimableSol.toFixed(3) : '—',
+      poolSafetyText,
+      poolSafe,
+      fearGreedValue: fearAndGreed ? fearAndGreed.value : null,
+      fearGreedLabel: fearAndGreed ? shortenSentimentLabel(fearAndGreed.label) : 'F&G',
+      updatedAt: new Date().toISOString(),
+    })
+  }, [
+    isInitialDataReady,
+    readAddress,
+    connectedAddress,
+    moodResult.mood,
+    displayName,
+    walletSummaryQuery.data,
+    rentScanQuery.data,
+    totalUsd,
+    unrealizedPnl,
+    reclaimableSol,
+    poolSafetyPct,
+    fearAndGreed,
+  ])
+
   const wallyGreeting = useMemo(() => {
     if (account) {
       if (skrDomain || account.label) {
@@ -471,9 +598,40 @@ export function CompanionDashboard({
     return WALLY_DIALOGUE.greeting.default
   }, [account, skrDomain, displayName, isDemoEnabled])
 
+  const briefSignal = useMemo(
+    () =>
+      getBriefSignalSummary({
+        evaluation,
+        marketPulse: marketPulseQuery.data ?? null,
+        articles: newsQuery.data?.articles ?? [],
+      }),
+    [evaluation, marketPulseQuery.data, newsQuery.data?.articles],
+  )
+
   const { headline: wallyTalkHeadline, subtext: wallyTalkSubline } = useMemo(() => {
     if (!isInitialDataReady) {
       return { headline: 'Checking your wallet...', subtext: null as string | null }
+    }
+
+    if (isBriefScanning && latestBriefReadout) {
+      return {
+        headline: latestBriefReadout.heroHeadline,
+        subtext: latestBriefReadout.heroSubtext,
+      }
+    }
+
+    if (showQuickActions) {
+      return {
+        headline: 'What you wana do mate?',
+        subtext: null as string | null,
+      }
+    }
+
+    if (latestBriefReadout) {
+      return {
+        headline: latestBriefReadout.heroHeadline,
+        subtext: latestBriefReadout.heroSubtext,
+      }
     }
 
     if (moodResult.mood === 'celebrating') {
@@ -523,6 +681,9 @@ export function CompanionDashboard({
     return pickWallyLine(WALLY_DIALOGUE.healthy, { score: evaluation.score }, refreshEpoch)
   }, [
     isInitialDataReady,
+    isBriefScanning,
+    showQuickActions,
+    latestBriefReadout,
     moodResult.mood,
     reclaimableSol,
     refreshEpoch,
@@ -594,7 +755,17 @@ export function CompanionDashboard({
     },
   ]
 
-  const skyMood = !account && !isDemoEnabled ? 'sleeping' : isSleepingPhase ? 'sleeping' : moodResult.mood
+  const isInstantHeroSwap = showQuickActions || isBriefScanning || Boolean(latestBriefReadout)
+  const skyMood =
+    !account && !isDemoEnabled
+      ? 'sleeping'
+      : isSleepingPhase
+        ? 'sleeping'
+        : isBriefScanning
+          ? 'alert'
+          : latestBriefReadout && !showQuickActions
+            ? latestBriefReadout.wallyMood
+            : moodResult.mood
   const targetAnimation: WallyAnimationName = isSleepingPhase ? 'Sleep' : 'Idle'
 
   const pageBgColor = isDark ? '#09090B' : '#F4F8FC'
@@ -623,7 +794,7 @@ export function CompanionDashboard({
             />
             <StaggeredTopLine
               className="mt-1 text-center text-2xl font-extrabold tracking-tight"
-              delayMs={650}
+              delayMs={isInstantHeroSwap ? 40 : 650}
               style={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
               text={wallyTalkHeadline}
               triggerKey={`head:${readAddress ?? 'anon'}:${refreshEpoch}:${wallyTalkHeadline}`}
@@ -631,7 +802,8 @@ export function CompanionDashboard({
             {wallyTalkSubline ? (
               <StaggeredTopLine
                 className="mt-1 text-center text-xs font-medium"
-                delayMs={1150}
+                delayMs={isInstantHeroSwap ? 160 : 1150}
+                numberOfLines={2}
                 style={{ color: isDark ? '#94A3B8' : '#475569' }}
                 text={wallyTalkSubline}
                 triggerKey={`sub:${readAddress ?? 'anon'}:${refreshEpoch}:${wallyTalkSubline}`}
@@ -641,7 +813,7 @@ export function CompanionDashboard({
         )}
 
         {/* Larger centered 3D Wally seamlessly floating over gradient */}
-        <View className="mt-1">
+        <Animated.View className="mt-1" style={wallyWiggleStyle}>
           <Wally3DView
             animationName={targetAnimation}
             cameraZ={3.65}
@@ -649,10 +821,24 @@ export function CompanionDashboard({
             mood={skyMood}
             oneShotTrigger={activeOneShotTrigger}
             onPressWally={handleTapWally}
+            questionFace={showQuickActions && !isBriefScanning && !isSleepingPhase}
             showDebugChips={false}
             transparentBackground
           />
-        </View>
+        </Animated.View>
+
+        {/* Quick action tray triggered by tapping the 3D model; pushes Overview down smoothly */}
+        {!isSleepingPhase ? (
+          <QuickActionTray
+            briefSignal={briefSignal}
+            isDark={isDark}
+            isScanning={isBriefScanning}
+            onClose={() => setShowQuickActions(false)}
+            onPressBriefMe={handlePressBriefMe}
+            onPressPlaceholder={handlePressPlaceholderAction}
+            visible={showQuickActions}
+          />
+        ) : null}
 
         {/* Overview 2x2 boxes */}
         <View className="mt-2 px-4" style={{ gap: 14 }}>

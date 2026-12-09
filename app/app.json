@@ -45,7 +45,25 @@
       "expo-status-bar",
       "expo-font",
       "expo-audio",
-      "expo-asset"
+      "expo-asset",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "WallyWidget",
+              "label": "Wally Caretaker",
+              "description": "Live Solana portfolio, pool safety, trapped rent, and market pulse from Wally",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ]
     ],
     "scheme": "wally",
     "slug": "wally",

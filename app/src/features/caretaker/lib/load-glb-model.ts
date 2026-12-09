@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 import WALLY_MODEL_ASSET from '@/assets/models/wally.glb'
+import { createPixelQuestionFaceGroup } from '@/features/caretaker/lib/question-face'
 
 function toRgbaBuffer(
   rawData: Uint8Array | Uint8ClampedArray | Uint16Array,
@@ -156,6 +157,7 @@ export interface LoadedWallyModel {
   cableNode: THREE.Object3D | null
   eyeLeftNode: THREE.Object3D | null
   eyeRightNode: THREE.Object3D | null
+  questionFaceNode: THREE.Group | null
 }
 
 export async function loadWallyGlbModel(): Promise<LoadedWallyModel> {
@@ -194,6 +196,17 @@ export async function loadWallyGlbModel(): Promise<LoadedWallyModel> {
   const cableNode = gltf.scene.getObjectByName('Bot_Cable') ?? null
   const eyeLeftNode = gltf.scene.getObjectByName('Bot_Eye_L') ?? null
   const eyeRightNode = gltf.scene.getObjectByName('Bot_Eye_R') ?? null
+  const eyesPivotNode = gltf.scene.getObjectByName('Bot_Eyes_Pivot') ?? null
+
+  const questionFaceNode = createPixelQuestionFaceGroup()
+  questionFaceNode.visible = false
+  questionFaceNode.scale.set(0, 0, 0)
+  if (eyesPivotNode) {
+    eyesPivotNode.add(questionFaceNode)
+  } else {
+    questionFaceNode.position.set(0, 0.252, -0.009)
+    gltf.scene.add(questionFaceNode)
+  }
 
   if (mouthNode) {
     mouthNode.scale.set(0, 0, 0)
@@ -228,5 +241,6 @@ export async function loadWallyGlbModel(): Promise<LoadedWallyModel> {
     cableNode,
     eyeLeftNode,
     eyeRightNode,
+    questionFaceNode,
   }
 }

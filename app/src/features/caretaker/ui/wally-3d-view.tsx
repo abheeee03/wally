@@ -32,6 +32,7 @@ export function Wally3DView({
   mood,
   animationName,
   oneShotTrigger,
+  questionFace = false,
   mouthOverride = 'auto',
   tearsOverride = 'auto',
   transparentBackground = false,
@@ -43,6 +44,7 @@ export function Wally3DView({
   mood: WallyMood
   animationName: WallyAnimationName
   oneShotTrigger?: { name: WallyAnimationName; nonce: number | string } | null
+  questionFace?: boolean
   mouthOverride?: FaceFeatureOverride
   tearsOverride?: FaceFeatureOverride
   transparentBackground?: boolean
@@ -61,6 +63,7 @@ export function Wally3DView({
   const activeClipRef = useRef<WallyAnimationName>(animationName)
   const pendingOneShotRef = useRef<{ name: WallyAnimationName; nonce: number | string } | null>(oneShotTrigger ?? null)
   const lastPlayedNonceRef = useRef<number | string | null>(null)
+  const questionFaceRef = useRef<boolean>(questionFace)
   const mouthOverrideRef = useRef<FaceFeatureOverride>(mouthOverride)
   const tearsOverrideRef = useRef<FaceFeatureOverride>(tearsOverride)
   const moodRef = useRef<WallyMood>(mood)
@@ -98,6 +101,10 @@ export function Wally3DView({
       }
     }
   }, [isDark, transparentBackground])
+
+  useEffect(() => {
+    questionFaceRef.current = questionFace
+  }, [questionFace])
 
   useEffect(() => {
     mouthOverrideRef.current = mouthOverride
@@ -318,6 +325,7 @@ export function Wally3DView({
       let elapsed = 0
       let mouthScaleFactor = 0
       let tearScaleFactor = 0
+      let questionScaleFactor = 0
 
       const renderLoop = () => {
         if (!mountedRef.current) {
@@ -332,18 +340,21 @@ export function Wally3DView({
 
         mixer.update(delta)
 
-        // Smoothly gate mouth & tear visibility/scale based on active animation + overrides
+        // Smoothly gate mouth, tears, and pixelated "?" face based on active animation + overrides
         const activeName = activeClipRef.current
-        const wantMouth =
-          mouthOverrideRef.current === 'show'
+        const wantQuestionFace = questionFaceRef.current
+        const wantMouth = wantQuestionFace
+          ? 0
+          : mouthOverrideRef.current === 'show'
             ? 1
             : mouthOverrideRef.current === 'hide'
               ? 0
               : shouldShowMouth(activeName)
                 ? 1
                 : 0
-        const wantTears =
-          tearsOverrideRef.current === 'show'
+        const wantTears = wantQuestionFace
+          ? 0
+          : tearsOverrideRef.current === 'show'
             ? 1
             : tearsOverrideRef.current === 'hide'
               ? 0
@@ -352,29 +363,42 @@ export function Wally3DView({
                 : 0
 
         const smoothRate = Math.min(1, delta * 10)
-        mouthScaleFactor += (wantMouth - mouthScaleFactor) * smoothRate
-        tearScaleFactor += (wantTears - tearScaleFactor) * smoothRate
+        const fastRate = Math.min(1, delta * 16)
+        mouthScaleFactor += (wantMouth - mouthScaleFactor) * (wantQuestionFace ? fastRate : smoothRate)
+        tearScaleFactor += (wantTears - tearScaleFactor) * (wantQuestionFace ? fastRate : smoothRate)
+        questionScaleFactor += ((wantQuestionFace ? 1 : 0) - questionScaleFactor) * fastRate
+
+        if (loaded.questionFaceNode) {
+          const isQuestionVisible = questionScaleFactor > 0.015
+          loaded.questionFaceNode.visible = isQuestionVisible
+          if (isQuestionVisible) {
+            const pulse = 1 + Math.sin(elapsed * 4.2) * 0.03
+            loaded.questionFaceNode.scale.setScalar(questionScaleFactor * pulse)
+          } else {
+            loaded.questionFaceNode.scale.setScalar(0)
+          }
+        }
 
         if (loaded.mouthNode) {
           loaded.mouthNode.scale.setScalar(mouthScaleFactor)
-          loaded.mouthNode.visible = mouthScaleFactor > 0.015
+          loaded.mouthNode.visible = !wantQuestionFace && mouthScaleFactor > 0.015
         }
         if (loaded.tearLeftNode) {
           if (wantTears === 0 || tearScaleFactor < 0.99) {
             loaded.tearLeftNode.scale.set(tearScaleFactor, tearScaleFactor * 0.92, tearScaleFactor)
           }
-          loaded.tearLeftNode.visible = tearScaleFactor > 0.015
+          loaded.tearLeftNode.visible = !wantQuestionFace && tearScaleFactor > 0.015
         }
         if (loaded.tearRightNode) {
           if (wantTears === 0 || tearScaleFactor < 0.99) {
             loaded.tearRightNode.scale.set(tearScaleFactor, tearScaleFactor * 1.06, tearScaleFactor)
           }
-          loaded.tearRightNode.visible = tearScaleFactor > 0.015
+          loaded.tearRightNode.visible = !wantQuestionFace && tearScaleFactor > 0.015
         }
 
         // Gate Sleep/WakeUp battery & charger visibility cleanly so 0.001 keyframes never leave specks
-        const showBattery = shouldShowBattery(activeName)
-        const showCharger = shouldShowCharger(activeName)
+        const showBattery = !wantQuestionFace && shouldShowBattery(activeName)
+        const showCharger = !wantQuestionFace && shouldShowCharger(activeName)
         if (loaded.batteryGroupNode) {
           loaded.batteryGroupNode.visible = showBattery && loaded.batteryGroupNode.scale.x > 0.02
           if (!showBattery) {
@@ -398,22 +422,24 @@ export function Wally3DView({
         }
         if (loaded.eyeLeftNode) {
           const hideForSleep = showBattery && loaded.eyeLeftNode.scale.x < 0.02
-          loaded.eyeLeftNode.visible = !hideForSleep
-          if (!showBattery && loaded.eyeLeftNode.scale.x < 0.02) {
+          loaded.eyeLeftNode.visible = !wantQuestionFace && !hideForSleep
+          if (!showBattery && !wantQuestionFace && loaded.eyeLeftNode.scale.x < 0.02) {
             loaded.eyeLeftNode.scale.set(1, 1, 1)
           }
         }
         if (loaded.eyeRightNode) {
           const hideForSleep = showBattery && loaded.eyeRightNode.scale.x < 0.02
-          loaded.eyeRightNode.visible = !hideForSleep
-          if (!showBattery && loaded.eyeRightNode.scale.x < 0.02) {
+          loaded.eyeRightNode.visible = !wantQuestionFace && !hideForSleep
+          if (!showBattery && !wantQuestionFace && loaded.eyeRightNode.scale.x < 0.02) {
             loaded.eyeRightNode.scale.set(1, 1, 1)
           }
         }
 
-        // Smoothly interpolate accelerometer tilt + subtle idle breathing float
+        // Smoothly interpolate accelerometer tilt, curious "?" head tilt, and idle breathing float
+        const targetTiltZ = wantQuestionFace ? 0.065 : 0
         loaded.pivot.rotation.y += (tiltTargetRef.current.y - loaded.pivot.rotation.y) * 0.08
         loaded.pivot.rotation.x += (tiltTargetRef.current.x - loaded.pivot.rotation.x) * 0.08
+        loaded.pivot.rotation.z += (targetTiltZ - loaded.pivot.rotation.z) * 0.12
         loaded.pivot.position.y = Math.sin(elapsed * 2.0) * 0.04
 
         renderer.render(scene, camera)

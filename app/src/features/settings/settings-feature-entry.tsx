@@ -13,6 +13,8 @@ import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { ShellUiThemeSwitcher } from '@/features/shell/ui/shell-ui-theme-switcher'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { WalletFeatureAccount } from '@/features/wallet/wallet-feature-account'
+import { resetWallyWidget } from '@/features/widget/sync-widget'
+import { WidgetSettingsCard } from '@/features/widget/widget-settings-card'
 import packageJson from '../../../package.json'
 
 export function SettingsFeatureEntry() {
@@ -21,6 +23,13 @@ export function SettingsFeatureEntry() {
   const isDemoEnabled = useStore($demoWalletEnabled)
   const appName = Constants.expoConfig?.name ?? 'Wally'
   const appVersion = packageJson.version
+
+  function handleToggleDemoWallet(enabled: boolean) {
+    setDemoWalletEnabled(enabled)
+    if (!enabled && !wallet.account) {
+      void resetWallyWidget()
+    }
+  }
 
   return (
     <ShellUiPage contentClassName="flex-1 justify-between gap-0">
@@ -32,7 +41,7 @@ export function SettingsFeatureEntry() {
               <Ionicons color={tintColor} name="flask-outline" size={22} />
               <Card.Title className="flex-1 text-lg font-bold">Preview Active Trench Wallet</Card.Title>
             </View>
-            <Switch onValueChange={setDemoWalletEnabled} value={isDemoEnabled} />
+            <Switch onValueChange={handleToggleDemoWallet} value={isDemoEnabled} />
           </View>
           <Card.Description className="leading-relaxed">
             Read live CoinGecko balances and pool risk from {ellipsify(DEMO_TRENCH_WALLET_ADDRESS)} while keeping your
@@ -44,6 +53,8 @@ export function SettingsFeatureEntry() {
             </Chip>
           ) : null}
         </Card>
+
+        <WidgetSettingsCard refreshKey={`${Boolean(wallet.account)}:${isDemoEnabled}`} />
 
         <Link asChild href="/settings/cluster">
           <Pressable accessibilityRole="button">

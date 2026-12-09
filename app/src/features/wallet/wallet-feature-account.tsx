@@ -11,6 +11,7 @@ import { useGetPrimarySkrDomain } from '@/features/wallet/data-access/use-get-pr
 import { useHasSeekerGenesisToken } from '@/features/wallet/data-access/use-has-seeker-genesis-token'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { formatError } from '@/features/wallet/util/format-error'
+import { resetWallyWidget } from '@/features/widget/sync-widget'
 
 const WALLET_DISCONNECT_TOAST_ID = 'wallet-disconnect-error'
 
@@ -31,6 +32,7 @@ export function WalletFeatureAccount({ account, disconnect }: { account: Account
     try {
       toast.hide(WALLET_DISCONNECT_TOAST_ID)
       await disconnect()
+      await resetWallyWidget()
     } catch (error) {
       toast.show({
         description: formatError(error),

@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics'
 import { useCallback } from 'react'
 
 import celebrateSound from '@/assets/sounds/celebrate.wav'
+import chirpSound from '@/assets/sounds/chirp.wav'
 import tapSound from '@/assets/sounds/tap.wav'
 import type { WallyMood } from '@/features/caretaker/types'
 
@@ -27,6 +28,7 @@ export function triggerMoodHaptic(mood: WallyMood): void {
 export function useWallyAudio() {
   const tapPlayer = useAudioPlayer(tapSound)
   const celebratePlayer = useAudioPlayer(celebrateSound)
+  const chirpPlayer = useAudioPlayer(chirpSound)
 
   const playTapSound = useCallback(() => {
     try {
@@ -50,5 +52,16 @@ export function useWallyAudio() {
     }
   }, [celebratePlayer])
 
-  return { playTapSound, playCelebrateSound }
+  const playChirpSound = useCallback(() => {
+    try {
+      void chirpPlayer
+        .seekTo(0)
+        .then(() => chirpPlayer.play())
+        .catch(() => {})
+    } catch {
+      // Ignore audio errors on headless/muted devices
+    }
+  }, [chirpPlayer])
+
+  return { playTapSound, playCelebrateSound, playChirpSound }
 }

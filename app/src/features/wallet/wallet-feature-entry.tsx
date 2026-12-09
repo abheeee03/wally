@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Button } from 'heroui-native/button'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -14,6 +14,7 @@ import { SkyGradientBackdrop, StaggeredTopLine } from '@/features/caretaker/ui/w
 import { pickReactionAnimation, type WallyAnimationName } from '@/features/caretaker/wally-animation'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-button'
+import { resetWallyWidget } from '@/features/widget/sync-widget'
 
 export function WalletFeatureEntry() {
   const wallet = useMobileWallet()
@@ -26,6 +27,12 @@ export function WalletFeatureEntry() {
     count: number
     trigger: { name: WallyAnimationName; nonce: number }
   } | null>(null)
+
+  useEffect(() => {
+    if (!wallet.account && !isDemoEnabled) {
+      void resetWallyWidget()
+    }
+  }, [wallet.account, isDemoEnabled])
 
   if (wallet.account || isDemoEnabled) {
     return <CompanionDashboard account={wallet.account} wallet={wallet} />

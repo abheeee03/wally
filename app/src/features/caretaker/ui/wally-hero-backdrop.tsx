@@ -35,12 +35,14 @@ export function StaggeredTopLine({
   triggerKey,
   className,
   style,
+  numberOfLines,
 }: {
   text: string
   delayMs: number
   triggerKey: string
   className?: string
   style?: TextStyle
+  numberOfLines?: number
 }) {
   const opacity = useSharedValue(0)
   const translateY = useSharedValue(18)
@@ -83,7 +85,7 @@ export function StaggeredTopLine({
 
   return (
     <Animated.View style={animatedStyle}>
-      <Text className={className} style={style}>
+      <Text className={className} numberOfLines={numberOfLines} style={style}>
         {text}
       </Text>
     </Animated.View>
