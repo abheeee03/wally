@@ -872,8 +872,8 @@ export function CompanionDashboard({
         <Animated.View className="mt-1" style={wallyWiggleStyle}>
           <Wally3DView
             animationName={targetAnimation}
-            cameraZ={3.65}
-            height={325}
+            cameraZ={3.9}
+            height={350}
             mood={skyMood}
             oneShotTrigger={activeOneShotTrigger}
             onPressWally={handleTapWally}

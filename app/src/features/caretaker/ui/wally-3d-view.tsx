@@ -2,8 +2,10 @@ import { useStore } from '@nanostores/react'
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl'
 import { Accelerometer } from 'expo-sensors'
 import { Chip } from 'heroui-native/chip'
-import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ActivityIndicator, Text, View } from 'react-native'
+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
+import { useSharedValue } from 'react-native-reanimated'
 import * as THREE from 'three'
 
 import { loadWallyGlbModel } from '@/features/caretaker/lib/load-glb-model'
@@ -113,6 +115,8 @@ export interface Wally3DViewProps {
   mood: WallyMood
   animationName: WallyAnimationName
   skinId?: WallySkinId
+  allowLockedPreview?: boolean
+  enableDragRotate?: boolean
   oneShotTrigger?: { name: WallyAnimationName; nonce: number | string } | null
   questionFace?: boolean
   mouthOverride?: FaceFeatureOverride
@@ -127,7 +131,10 @@ export interface Wally3DViewProps {
 export function Wally3DView(props: Wally3DViewProps) {
   const savedSkin = useStore($wallySkin)
   const arcUnlocked = useStore($arcUnlocked)
-  const effectiveSkinId = resolveEffectiveWallySkin(props.skinId ?? savedSkin, arcUnlocked)
+  const requestedSkin = props.skinId ?? savedSkin
+  const effectiveSkinId = props.allowLockedPreview
+    ? requestedSkin
+    : resolveEffectiveWallySkin(requestedSkin, arcUnlocked)
   const activeSkinOption = getWallySkinOption(effectiveSkinId)
 
   return (
@@ -145,13 +152,14 @@ function Wally3DCanvas({
   modelVariant,
   mood,
   animationName,
+  enableDragRotate = true,
   oneShotTrigger,
   questionFace = false,
   mouthOverride = 'auto',
   tearsOverride = 'auto',
   transparentBackground = false,
   showDebugChips = true,
-  height = 260,
+  height = 300,
   cameraZ = 4.1,
   onPressWally,
 }: Wally3DViewProps & {
@@ -185,8 +193,42 @@ function Wally3DCanvas({
   const skinTargetsRef = useRef<SkinMaterialTargets>({ eyes: [], face: [], shell: [], trim: [] })
   const skinIdRef = useRef<WallySkinId>(activeSkinId)
   const tiltTargetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
+  const dragYawTarget = useSharedValue(0)
+  const dragYawStart = useSharedValue(0)
+  const dragVelocity = useSharedValue(0)
+  const dragYawCurrentRef = useRef(0)
   const frameIdRef = useRef<number | null>(null)
   const mountedRef = useRef(true)
+
+  const interactionGesture = useMemo(() => {
+    const pan = Gesture.Pan()
+      .enabled(enableDragRotate)
+      .activeOffsetX([-8, 8])
+      .failOffsetY([-24, 24])
+      .maxPointers(1)
+      .onStart(() => {
+        dragYawStart.set(dragYawTarget.get())
+        dragVelocity.set(0)
+      })
+      .onUpdate((event) => {
+        // Horizontal drag rotates around the vertical Y axis only (no up/down pitch)
+        dragYawTarget.set(dragYawStart.get() + event.translationX * 0.011)
+      })
+      .onEnd((event) => {
+        dragVelocity.set(Math.max(-0.16, Math.min(0.16, event.velocityX * 0.000045)))
+      })
+
+    const tap = Gesture.Tap()
+      .runOnJS(true)
+      .maxDistance(10)
+      .onEnd((_event, success) => {
+        if (success) {
+          onPressWally?.()
+        }
+      })
+
+    return Gesture.Exclusive(pan, tap)
+  }, [dragVelocity, dragYawStart, dragYawTarget, enableDragRotate, onPressWally])
 
   useEffect(() => {
     mountedRef.current = true
@@ -602,9 +644,17 @@ function Wally3DCanvas({
           }
         }
 
-        // Smoothly interpolate accelerometer tilt, curious "?" head tilt, and idle breathing float
+        // Smoothly interpolate accelerometer tilt, horizontal finger drag rotation (Y-axis only), & idle float
+        const vel = dragVelocity.get()
+        if (Math.abs(vel) > 0.0004) {
+          dragYawTarget.set(dragYawTarget.get() + vel)
+          dragVelocity.set(vel * 0.92)
+        }
+        dragYawCurrentRef.current += (dragYawTarget.get() - dragYawCurrentRef.current) * 0.18
+
         const targetTiltZ = wantQuestionFace ? 0.065 : 0
-        loaded.pivot.rotation.y += (tiltTargetRef.current.y - loaded.pivot.rotation.y) * 0.08
+        const targetRotationY = tiltTargetRef.current.y + dragYawCurrentRef.current
+        loaded.pivot.rotation.y += (targetRotationY - loaded.pivot.rotation.y) * 0.14
         loaded.pivot.rotation.x += (tiltTargetRef.current.x - loaded.pivot.rotation.x) * 0.08
         loaded.pivot.rotation.z += (targetTiltZ - loaded.pivot.rotation.z) * 0.12
         loaded.pivot.position.y = Math.sin(elapsed * 2.0) * 0.04
@@ -625,27 +675,27 @@ function Wally3DCanvas({
   }
 
   return (
-    <Pressable
-      accessibilityHint="Tap Wally to trigger a reaction"
-      accessibilityLabel="Wally 3D companion"
-      accessibilityRole="button"
-      className={
-        transparentBackground
-          ? 'relative overflow-hidden'
-          : 'relative overflow-hidden rounded-2xl border border-neutral-200 dark:border-neutral-800'
-      }
-      onPress={onPressWally}
-      style={{
-        height,
-        width: '100%',
-        backgroundColor: transparentBackground ? 'transparent' : isDark ? '#09090B' : '#F4F4F5',
-      }}
-    >
-      <GLView
-        msaaSamples={4}
-        onContextCreate={(gl) => void handleContextCreate(gl)}
-        style={{ width: '100%', height, backgroundColor: 'transparent' }}
-      />
+    <GestureDetector gesture={interactionGesture}>
+      <View
+        accessibilityHint="Drag left or right to rotate Wally, or tap to trigger a reaction"
+        accessibilityLabel="Wally 3D companion"
+        accessibilityRole="button"
+        className={
+          transparentBackground
+            ? 'relative overflow-hidden'
+            : 'relative overflow-hidden rounded-2xl border border-neutral-200 dark:border-neutral-800'
+        }
+        style={{
+          height,
+          width: '100%',
+          backgroundColor: transparentBackground ? 'transparent' : isDark ? '#09090B' : '#F4F4F5',
+        }}
+      >
+        <GLView
+          msaaSamples={4}
+          onContextCreate={(gl) => void handleContextCreate(gl)}
+          style={{ width: '100%', height, backgroundColor: 'transparent' }}
+        />
 
       {!isModelReady && !loadError ? (
         <View
@@ -699,6 +749,7 @@ function Wally3DCanvas({
           </View>
         </>
       ) : null}
-    </Pressable>
+      </View>
+    </GestureDetector>
   )
 }

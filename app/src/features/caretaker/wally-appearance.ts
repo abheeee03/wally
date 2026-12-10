@@ -4,10 +4,8 @@ import { createMMKV } from 'react-native-mmkv'
 export type WallyModelVariant = 'default' | 'arc' | 'greeny'
 
 export type WallySkinId =
-  | 'cyber-mint'
   | 'bumblebee-pop'
   | 'arctic-bot'
-  | 'lemon-lime'
   | 'cobalt-minimal'
   | 'midnight-panda'
   | 'arc'
@@ -32,21 +30,6 @@ export interface WallySkinOption {
 }
 
 export const WALLY_SKIN_OPTIONS: readonly WallySkinOption[] = [
-  {
-    id: 'cyber-mint',
-    label: 'Cyber Mint',
-    modelVariant: 'default',
-    outerBody: '#1E1E24',
-    outerBodyNumber: 0x1e1e24,
-    insideFace: '#0B0B0E',
-    insideFaceNumber: 0x0b0b0e,
-    eyesAndMouth: '#14F195',
-    eyesAndMouthNumber: 0x14f195,
-    eyesGlow: true,
-    previewHighlight: '#4A4A56',
-    previewShadow: '#0D0D11',
-    trimGlowNumber: 0x14f195,
-  },
   {
     id: 'bumblebee-pop',
     label: 'Bumblebee Pop',
@@ -76,21 +59,6 @@ export const WALLY_SKIN_OPTIONS: readonly WallySkinOption[] = [
     previewHighlight: '#FFFFFF',
     previewShadow: '#CBD5E1',
     trimGlowNumber: 0x38bdf8,
-  },
-  {
-    id: 'lemon-lime',
-    label: 'Lemon Lime',
-    modelVariant: 'default',
-    outerBody: '#FFE066',
-    outerBodyNumber: 0xffe066,
-    insideFace: '#FFFFFF',
-    insideFaceNumber: 0xffffff,
-    eyesAndMouth: '#10B981',
-    eyesAndMouthNumber: 0x10b981,
-    eyesGlow: true,
-    previewHighlight: '#FFF9DB',
-    previewShadow: '#D4A71C',
-    trimGlowNumber: 0x10b981,
   },
   {
     id: 'cobalt-minimal',
@@ -170,7 +138,11 @@ export function isValidWallySkinId(value: string | undefined): value is WallySki
 }
 
 export function getWallySkinOption(skinId: WallySkinId): WallySkinOption {
-  return WALLY_SKIN_OPTIONS.find((option) => option.id === skinId) ?? WALLY_SKIN_OPTIONS[2]!
+  return (
+    WALLY_SKIN_OPTIONS.find((option) => option.id === skinId) ??
+    WALLY_SKIN_OPTIONS.find((option) => option.id === DEFAULT_WALLY_SKIN) ??
+    WALLY_SKIN_OPTIONS[0]!
+  )
 }
 
 function readInitialWallySkin(): WallySkinId {

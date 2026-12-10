@@ -1,16 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-const mmkvStore = new Map<string, string>()
-
-vi.mock('react-native-mmkv', () => ({
-  createMMKV: () => ({
-    getString: (key: string) => mmkvStore.get(key),
-    set: (key: string, value: string) => {
-      mmkvStore.set(key, value)
-    },
-  }),
-}))
-
 import {
   $arcUnlocked,
   $wallySkin,
@@ -26,6 +14,16 @@ import {
   WALLY_SKIN_OPTIONS,
   WALLY_STANDARD_SKINS,
 } from '@/features/caretaker/wally-appearance'
+const mmkvStore = new Map<string, string>()
+
+vi.mock('react-native-mmkv', () => ({
+  createMMKV: () => ({
+    getString: (key: string) => mmkvStore.get(key),
+    set: (key: string, value: string) => {
+      mmkvStore.set(key, value)
+    },
+  }),
+}))
 
 describe('wally-appearance', () => {
   beforeEach(() => {
@@ -34,27 +32,20 @@ describe('wally-appearance', () => {
     setWallySkin(DEFAULT_WALLY_SKIN)
   })
 
-  it('exposes the six classic skins and the Arc and Greeny premium skins', () => {
+  it('exposes the four classic skins and the Arc and Greeny premium skins', () => {
     expect(WALLY_SKIN_OPTIONS.map((item) => item.id)).toEqual([
-      'cyber-mint',
       'bumblebee-pop',
       'arctic-bot',
-      'lemon-lime',
       'cobalt-minimal',
       'midnight-panda',
       'arc',
       'greeny',
     ])
-    expect(WALLY_STANDARD_SKINS).toHaveLength(6)
+    expect(WALLY_STANDARD_SKINS).toHaveLength(4)
     expect(WALLY_PREMIUM_SKINS.map((item) => item.id)).toEqual(['arc', 'greeny'])
   })
 
   it('matches exact outer body, inside face, and eyes & mouth hex palettes', () => {
-    expect(getWallySkinOption('cyber-mint')).toMatchObject({
-      outerBody: '#1E1E24',
-      insideFace: '#0B0B0E',
-      eyesAndMouth: '#14F195',
-    })
     expect(getWallySkinOption('bumblebee-pop')).toMatchObject({
       outerBody: '#FFD43B',
       insideFace: '#121212',
@@ -64,11 +55,6 @@ describe('wally-appearance', () => {
       outerBody: '#F4F6F8',
       insideFace: '#0F1115',
       eyesAndMouth: '#38BDF8',
-    })
-    expect(getWallySkinOption('lemon-lime')).toMatchObject({
-      outerBody: '#FFE066',
-      insideFace: '#FFFFFF',
-      eyesAndMouth: '#10B981',
     })
     expect(getWallySkinOption('cobalt-minimal')).toMatchObject({
       outerBody: '#2563EB',

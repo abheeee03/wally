@@ -1,34 +1,55 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useStore } from '@nanostores/react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
-import { useRouter } from 'expo-router'
 import { useToast } from 'heroui-native/toast'
-import { type ComponentRef, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ActivityIndicator,
   Image,
   type ImageSourcePropType,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native'
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated'
+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
+import Animated, {
+  cancelAnimation,
+  Easing,
+  interpolate,
+  interpolateColor,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
+import { scheduleOnRN } from 'react-native-worklets'
 import { useCSSVariable, useUniwind } from 'uniwind'
 
 import arcShot from '@/assets/skins/arc.png'
 import arcticBotShot from '@/assets/skins/arctic-bot.png'
 import bumblebeePopShot from '@/assets/skins/bumblebee-pop.png'
 import cobaltMinimalShot from '@/assets/skins/cobalt-minimal.png'
-import cyberMintShot from '@/assets/skins/cyber-mint.png'
 import greenyShot from '@/assets/skins/greeny.png'
-import lemonLimeShot from '@/assets/skins/lemon-lime.png'
 import midnightPandaShot from '@/assets/skins/midnight-panda.png'
 import { triggerChipHaptic, triggerTapHaptic, useWallyAudio } from '@/features/caretaker/lib/feedback'
+import {
+  CAROUSEL_FLING_PROJECTION_S,
+  CAROUSEL_ITEM_STRIDE,
+  CAROUSEL_PAN_REACH,
+  CAROUSEL_PAN_RESIST,
+  CAROUSEL_SNAP_SPRING,
+  cyclicCarouselDelta,
+  groundTintForSkin,
+  SKIN_EDITORIAL_SPECS,
+  wrapCarouselIndex,
+} from '@/features/caretaker/lib/customize-carousel'
 import { Wally3DView } from '@/features/caretaker/ui/wally-3d-view'
-import { SkyGradientBackdrop } from '@/features/caretaker/ui/wally-hero-backdrop'
 import { pickReactionAnimation, type WallyAnimationName } from '@/features/caretaker/wally-animation'
 import {
   $arcUnlocked,
@@ -45,113 +66,29 @@ import {
 import {
   $seekerSession,
   verifyWalletSeekerOwnership,
-  type SeekerSessionState,
 } from '@/features/wallet/seeker-verification'
 
 const PREVIEW_LOOP_ANIMATIONS: readonly WallyAnimationName[] = ['Idle', 'Wave', 'Idle', 'Happy', 'Idle', 'Wink']
 const LOOP_STEP_MS = 3400
 const ARC_LOCKED_TOAST_ID = 'wally-arc-locked-toast'
-const CAROUSEL_ITEM_WIDTH = 86
-const CAROUSEL_GAP = 10
+
+const BOX_BASE_SIZE = 54
+const BOX_SELECTED_SIZE = 68
+const STRIP_STRIDE = 76
+const STRIP_REACH = 3.2
 
 const SKIN_SHOTS: Record<WallySkinId, ImageSourcePropType> = {
-  'cyber-mint': cyberMintShot,
   'bumblebee-pop': bumblebeePopShot,
   'arctic-bot': arcticBotShot,
-  'lemon-lime': lemonLimeShot,
   'cobalt-minimal': cobaltMinimalShot,
   'midnight-panda': midnightPandaShot,
   arc: arcShot,
   greeny: greenyShot,
 }
 
-const SKIN_EDITORIAL_COPY: Record<
-  WallySkinId,
-  { tier: string; subtitle: string; tags: [string, string]; tintBg: string; tintBgDark: string }
-> = {
-  'arctic-bot': {
-    tier: 'Classic Edition',
-    subtitle: 'Crisp pearl ceramic shell with icy cyan optics.',
-    tags: ['# Pearl Ceramic', '# Ice Cyan'],
-    tintBg: '#EBF8FF',
-    tintBgDark: '#172330',
-  },
-  'cyber-mint': {
-    tier: 'Classic Edition',
-    subtitle: 'Matte charcoal armor lit with electric mint energy.',
-    tags: ['# Neon Mint', '# Stealth Core'],
-    tintBg: '#ECFDF5',
-    tintBgDark: '#132721',
-  },
-  'bumblebee-pop': {
-    tier: 'Classic Edition',
-    subtitle: 'Warm sunlit yellow shell with high-contrast visor.',
-    tags: ['# Warm Gold', '# High Energy'],
-    tintBg: '#FEF9C3',
-    tintBgDark: '#2A2311',
-  },
-  'lemon-lime': {
-    tier: 'Classic Edition',
-    subtitle: 'Bright butter yellow paired with emerald glow.',
-    tags: ['# Fresh Citrus', '# Emerald Glow'],
-    tintBg: '#F0FDF4',
-    tintBgDark: '#17261C',
-  },
-  'cobalt-minimal': {
-    tier: 'Classic Edition',
-    subtitle: 'Clean royal blue finish with crisp snow visor.',
-    tags: ['# Royal Cobalt', '# Clean Minimal'],
-    tintBg: '#EFF6FF',
-    tintBgDark: '#162136',
-  },
-  'midnight-panda': {
-    tier: 'Classic Edition',
-    subtitle: 'Deep slate armor contrasted against snow-white face.',
-    tags: ['# Slate & Snow', '# Matte Finish'],
-    tintBg: '#F1F5F9',
-    tintBgDark: '#1B222C',
-  },
-  arc: {
-    tier: 'Seeker Exclusive',
-    subtitle: 'Carbon-fiber gunmetal armor, brass joints & cyan circuit core.',
-    tags: ['# Seeker Only', '# Carbon Armor'],
-    tintBg: '#F3E8FF',
-    tintBgDark: '#23192D',
-  },
-  greeny: {
-    tier: 'Premium 3D Skin',
-    subtitle: 'Leaf-green sculpted armor, satin gold crests & lime core.',
-    tags: ['# Gold Crests', '# Lime Reactor'],
-    tintBg: '#ECFDF5',
-    tintBgDark: '#14281B',
-  },
-}
-
-function getLockedHeroSubtitle({
-  connectedAddress,
-  seekerSession,
-}: {
-  connectedAddress: string | null
-  seekerSession: SeekerSessionState
-}): string {
-  if (!connectedAddress) {
-    return 'Requires a Solana Seeker wallet with a Seeker Genesis Token.'
-  }
-  if (seekerSession.status === 'verifying') {
-    return 'Checking your Seeker Genesis Token via Sign-In...'
-  }
-  if (seekerSession.status === 'not-seeker') {
-    return 'Seeker Genesis Token not found. Exclusive to Seeker owners.'
-  }
-  if (seekerSession.status === 'error' && seekerSession.errorMessage) {
-    return seekerSession.errorMessage
-  }
-  return 'Sign in with Solana to verify Seeker ownership and unlock Arc.'
-}
-
 export default function CustomizeScreen() {
-  const router = useRouter()
   const insets = useSafeAreaInsets()
+  const { height, width } = useWindowDimensions()
   const { theme } = useUniwind()
   const isDark = theme === 'dark'
   const [backgroundColor, surfaceColor, borderColor, accentColor, foregroundColor, mutedColor] = useCSSVariable([
@@ -173,11 +110,94 @@ export default function CustomizeScreen() {
   const equippedSkinId = resolveEffectiveWallySkin(savedSkinId, arcUnlocked)
   const connectedAddress = wallet.account ? String(wallet.account.address) : null
 
-  const [previewSkinId, setPreviewSkinId] = useState<WallySkinId>(equippedSkinId)
+  const total = WALLY_SKIN_OPTIONS.length
+  const initialSlot = Math.max(
+    0,
+    WALLY_SKIN_OPTIONS.findIndex((item) => item.id === equippedSkinId),
+  )
+
+  const offset = useSharedValue(initialSlot)
+  const panStart = useSharedValue(initialSlot)
+  const panHome = useSharedValue(initialSlot)
+  const panActivated = useSharedValue(0)
+
+  const [previewSlot, setPreviewSlot] = useState(initialSlot)
   const [loopIndex, setLoopIndex] = useState(0)
   const [oneShotTrigger, setOneShotTrigger] = useState<{ name: WallyAnimationName; nonce: number } | null>(null)
 
-  const carouselRef = useRef<ComponentRef<typeof ScrollView>>(null)
+  useAnimatedReaction(
+    () => wrapCarouselIndex(Math.round(offset.get()), total),
+    (index, previous) => {
+      if (index !== previous) {
+        scheduleOnRN(setPreviewSlot, index)
+      }
+    },
+  )
+
+  const settleOnSlot = useCallback(
+    (rawTarget: number) => {
+      offset.set(
+        withSpring(rawTarget, CAROUSEL_SNAP_SPRING, (finished) => {
+          'worklet'
+          if (finished) {
+            scheduleOnRN(setPreviewSlot, wrapCarouselIndex(rawTarget, total))
+          }
+        }),
+      )
+    },
+    [offset, total],
+  )
+
+  const selectSlot = useCallback(
+    (slot: number) => {
+      triggerChipHaptic()
+      playTapSound()
+      cancelAnimation(offset)
+      const here = Math.round(offset.get())
+      settleOnSlot(here + cyclicCarouselDelta(slot, here, total))
+    },
+    [offset, playTapSound, settleOnSlot, total],
+  )
+
+  const panGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .activeOffsetX([-10, 10])
+        .failOffsetY([-28, 28])
+        .maxPointers(1)
+        .onBegin(() => {
+          cancelAnimation(offset)
+          panActivated.set(0)
+          panStart.set(offset.get())
+          panHome.set(Math.round(offset.get()))
+        })
+        .onStart(() => {
+          panActivated.set(1)
+        })
+        .onUpdate((event) => {
+          const home = panHome.get()
+          const drift = panStart.get() - event.translationX / CAROUSEL_ITEM_STRIDE - home
+          const over = Math.abs(drift) - CAROUSEL_PAN_REACH
+          offset.set(
+            over <= 0
+              ? home + drift
+              : home + Math.sign(drift) * (CAROUSEL_PAN_REACH + over / (1 + over * CAROUSEL_PAN_RESIST)),
+          )
+        })
+        .onEnd((event) => {
+          const slotsPerSecond = -event.velocityX / CAROUSEL_ITEM_STRIDE
+          const projected = offset.get() + slotsPerSecond * CAROUSEL_FLING_PROJECTION_S
+          const home = panHome.get()
+          const target = Math.max(home - CAROUSEL_PAN_REACH, Math.min(home + CAROUSEL_PAN_REACH, projected))
+          scheduleOnRN(settleOnSlot, Math.round(target))
+        })
+        .onFinalize((_event, success) => {
+          if (!success && panActivated.get() === 1) {
+            scheduleOnRN(settleOnSlot, Math.round(offset.get()))
+          }
+        }),
+    [offset, panActivated, panHome, panStart, settleOnSlot],
+  )
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -187,25 +207,31 @@ export default function CustomizeScreen() {
     return () => clearInterval(timer)
   }, [])
 
-  // Center the carousel on initial mount onto the currently equipped skin
-  useEffect(() => {
-    const idx = WALLY_SKIN_OPTIONS.findIndex((item) => item.id === equippedSkinId)
-    if (idx > 0) {
-      const x = Math.max(0, idx * (CAROUSEL_ITEM_WIDTH + CAROUSEL_GAP) - 90)
-      const timer = setTimeout(() => {
-        carouselRef.current?.scrollTo({ x, animated: false })
-      }, 60)
-      return () => clearTimeout(timer)
-    }
-    return undefined
-  }, [equippedSkinId])
-
-  const currentLoopAnimation = PREVIEW_LOOP_ANIMATIONS[loopIndex] ?? 'Idle'
-  const previewSkinOption = getWallySkinOption(previewSkinId)
+  const previewOption = WALLY_SKIN_OPTIONS[previewSlot] ?? getWallySkinOption(DEFAULT_WALLY_SKIN)
+  const previewSkinId = previewOption.id
   const isPreviewLocked = !isWallySkinUnlocked(previewSkinId, arcUnlocked)
   const isPreviewEquipped = !isPreviewLocked && previewSkinId === equippedSkinId
-  const stageSkinId = resolveEffectiveWallySkin(previewSkinId, arcUnlocked)
-  const editorial = SKIN_EDITORIAL_COPY[previewSkinId]
+  const editorial = SKIN_EDITORIAL_SPECS[previewSkinId]
+  const currentLoopAnimation = PREVIEW_LOOP_ANIMATIONS[loopIndex] ?? 'Idle'
+
+  const groundColors = useMemo(
+    () =>
+      WALLY_SKIN_OPTIONS.map((option) =>
+        groundTintForSkin(SKIN_EDITORIAL_SPECS[option.id].auraHex, isDark),
+      ),
+    [isDark],
+  )
+
+  const stageDriftStyle = useAnimatedStyle(() => {
+    const snapped = Math.round(offset.get())
+    const frac = offset.get() - snapped
+    return {
+      transform: [
+        { translateX: -frac * 34 },
+        { scale: 1 - Math.min(0.08, Math.abs(frac) * 0.08) },
+      ],
+    }
+  })
 
   function triggerReaction(forcedName?: WallyAnimationName) {
     setOneShotTrigger((prev) => {
@@ -217,28 +243,10 @@ export default function CustomizeScreen() {
     })
   }
 
-  function handleSelectPreview(skinId: WallySkinId, index: number) {
-    triggerChipHaptic()
-    playTapSound()
-    setPreviewSkinId(skinId)
-
-    const targetX = Math.max(0, index * (CAROUSEL_ITEM_WIDTH + CAROUSEL_GAP) - 110)
-    carouselRef.current?.scrollTo({ x: targetX, animated: true })
-
-    if (isWallySkinUnlocked(skinId, arcUnlocked)) {
-      triggerReaction()
-    }
-  }
-
   function handlePressWally() {
     triggerTapHaptic()
     playTapSound()
     triggerReaction()
-  }
-
-  function handleCycleAnimation() {
-    triggerChipHaptic()
-    setLoopIndex((prev) => (prev + 1) % PREVIEW_LOOP_ANIMATIONS.length)
   }
 
   async function handleVerifySeekerAndUnlock() {
@@ -267,7 +275,6 @@ export default function CustomizeScreen() {
 
     if (result.isSeeker) {
       playCelebrateSound()
-      setPreviewSkinId('arc')
       setWallySkin('arc')
       triggerReaction('Happy')
       toast.show({
@@ -301,7 +308,6 @@ export default function CustomizeScreen() {
 
   function handlePrimaryButtonPress() {
     if (isPreviewLocked) {
-      void handleVerifySeekerAndUnlock()
       return
     }
 
@@ -318,385 +324,455 @@ export default function CustomizeScreen() {
     }
   }
 
-  function handleBackPress() {
-    triggerChipHaptic()
-    if (router.canGoBack()) {
-      router.back()
-    } else {
-      router.replace('/')
-    }
-  }
-
   const isVerifying = isPreviewLocked && seekerSession.status === 'verifying'
   const ctaLabel = isPreviewLocked
     ? isVerifying
       ? 'Verifying Seeker...'
-      : connectedAddress
-        ? seekerSession.status === 'not-seeker'
-          ? 'Re-check Seeker'
-          : 'Verify Seeker to Unlock'
-        : 'Locked · Seeker Only'
+      : 'Equip Skin · Seeker Only'
     : isPreviewEquipped
       ? 'Equiped'
       : 'Equip Skin'
 
+  const compact = height < 740
+  const wordSize = Math.min(72, width * 0.175) * (compact ? 0.88 : 1)
+  const stageHeight = compact ? 370 : 420
+  const stageTop = Math.max(insets.top + 38, (height - 185 - stageHeight) / 2 + 6)
+  const activeChips: readonly string[] = isPreviewLocked
+    ? ['SEEKER ONLY', 'SGT REQUIRED', 'LOCKED']
+    : editorial.chips
+
   return (
     <View className="flex-1 bg-background" style={{ backgroundColor }}>
-      {/* Upper Editorial Hero Stage inspired by reference */}
-      <View className="relative flex-1 overflow-hidden" style={{ paddingTop: insets.top + 6 }}>
-        <SkyGradientBackdrop isDark={isDark} />
+      {/* Dynamic aura backdrop that interpolates smoothly with carousel offset */}
+      <SkinStageBackdrop
+        backgroundColor={backgroundColor}
+        colors={groundColors}
+        isDark={isDark}
+        offset={offset}
+        total={total}
+      />
 
-        {/* Header Row: Back + Eyebrow + Headline */}
-        <View className="z-20 px-5">
-          <View className="flex-row items-center justify-between">
-            <Pressable
-              accessibilityLabel="Go back"
-              accessibilityRole="button"
-              className="h-9 w-9 items-center justify-center rounded-full"
-              onPress={handleBackPress}
-              style={{
-                backgroundColor: isDark ? 'rgba(35,35,37,0.7)' : 'rgba(255,255,255,0.75)',
-              }}
-            >
-              <Ionicons color={foregroundColor} name="chevron-back" size={20} />
-            </Pressable>
+      <View style={StyleSheet.absoluteFill}>
+        {/* Top Header Bar: Eyebrow + Counter (Pokeball layout) */}
+        <View
+          pointerEvents="box-none"
+          style={[styles.header, { paddingTop: Math.max(insets.top, 12) + 8 }]}
+        >
+          <View>
+            <Text className="text-[10px] font-extrabold tracking-[2px]" style={{ color: accentColor }}>
+              YOUR BOT
+            </Text>
+            <Text className="text-xs font-semibold" style={{ color: mutedColor }}>
+              Drag bot to spin · Swipe strip below
+            </Text>
+          </View>
 
-            <View className="flex-row items-center gap-2">
-              {equippedSkinId !== DEFAULT_WALLY_SKIN ? (
-                <Pressable
-                  accessibilityLabel="Reset equipped skin to default"
-                  accessibilityRole="button"
-                  className="rounded-full border px-3 py-1"
-                  onPress={() => {
-                    triggerChipHaptic()
-                    setWallySkin(DEFAULT_WALLY_SKIN)
-                    setPreviewSkinId(DEFAULT_WALLY_SKIN)
-                    triggerReaction('Wave')
-                  }}
-                  style={{
-                    backgroundColor: isDark ? 'rgba(35,35,37,0.82)' : 'rgba(255,255,255,0.86)',
-                    borderColor,
-                  }}
-                >
-                  <Text className="text-[11px] font-semibold" style={{ color: accentColor }}>
-                    Reset
-                  </Text>
-                </Pressable>
-              ) : null}
-
+          <View className="flex-row items-center gap-2.5">
+            {equippedSkinId !== DEFAULT_WALLY_SKIN ? (
               <Pressable
-                accessibilityLabel="Cycle preview pose"
+                accessibilityLabel="Reset equipped skin"
                 accessibilityRole="button"
-                className="h-9 w-9 items-center justify-center rounded-full border"
-                onPress={handleCycleAnimation}
+                className="rounded-full border px-2.5 py-1"
+                onPress={() => {
+                  triggerChipHaptic()
+                  setWallySkin(DEFAULT_WALLY_SKIN)
+                  const defaultIdx = WALLY_SKIN_OPTIONS.findIndex((o) => o.id === DEFAULT_WALLY_SKIN)
+                  if (defaultIdx >= 0) selectSlot(defaultIdx)
+                  triggerReaction('Wave')
+                }}
                 style={{
-                  backgroundColor: isDark ? 'rgba(35,35,37,0.82)' : 'rgba(255,255,255,0.86)',
+                  backgroundColor: isDark ? 'rgba(35,35,37,0.82)' : 'rgba(255,255,255,0.82)',
                   borderColor,
                 }}
               >
-                <Ionicons color={accentColor} name="sparkles-outline" size={17} />
-              </Pressable>
-            </View>
-          </View>
-
-          <View className="mt-2.5">
-            <Text className="text-sm font-medium" style={{ color: mutedColor }}>
-              Wally&apos;s Wardrobe
-            </Text>
-            <Text className="mt-0.5 text-[24px] font-extrabold tracking-tight" style={{ color: foregroundColor }}>
-              Choose a skin for Wally
-            </Text>
-          </View>
-        </View>
-
-        {/* Hero Split Stage: Floating Trait Bubbles + Left Identity / Right 3D Wally */}
-        <View className="relative flex-1 justify-between px-5 pb-4 pt-3">
-          {/* 3D Bot positioned slightly right so editorial copy sits cleanly on the left */}
-          <View pointerEvents="box-none" style={styles.heroModelWrapper}>
-            <Wally3DView
-              animationName={currentLoopAnimation}
-              cameraZ={3.65}
-              height={264}
-              mood="celebrating"
-              oneShotTrigger={oneShotTrigger}
-              onPressWally={handlePressWally}
-              showDebugChips={false}
-              skinId={stageSkinId}
-              transparentBackground
-            />
-
-            {isPreviewLocked ? (
-              <View
-                style={[
-                  styles.stageLockOverlay,
-                  {
-                    backgroundColor: isDark ? 'rgba(24,24,27,0.9)' : 'rgba(255,255,255,0.92)',
-                    borderColor: isDark ? '#3F3F46' : '#CBD5E1',
-                  },
-                ]}
-              >
-                <Ionicons color={isDark ? '#A1A1AA' : '#4B5563'} name="lock-closed" size={14} />
-                <Text className="text-[11px] font-bold" style={{ color: isDark ? '#D4D4D8' : '#374151' }}>
-                  Seeker Locked
+                <Text className="text-[10px] font-bold" style={{ color: accentColor }}>
+                  Reset
                 </Text>
-              </View>
+              </Pressable>
             ) : null}
-          </View>
 
-          {/* Top-left Speech Bubble Tags */}
-          <View className="z-10 items-start gap-2" style={{ maxWidth: '54%' }}>
-            {editorial.tags.map((tag, idx) => (
-              <View
-                key={`${previewSkinId}-tag-${idx}`}
-                style={[
-                  styles.speechBubble,
-                  {
-                    backgroundColor: isDark ? '#27272A' : '#4B5563',
-                    marginLeft: idx === 0 ? 18 : 0,
-                  },
-                ]}
-              >
-                <Text className="text-[11px] font-bold text-white">{tag}</Text>
-              </View>
-            ))}
-          </View>
-
-          {/* Bottom-left Selected Skin Details */}
-          <View className="z-10" style={{ maxWidth: '54%' }}>
-            <View className="flex-row items-center gap-1.5">
-              {isPreviewLocked ? (
-                <Ionicons color={mutedColor} name="lock-closed" size={11} />
-              ) : null}
-              <Text
-                className="text-xs font-bold uppercase tracking-wide"
-                style={{
-                  color: isPreviewLocked
-                    ? mutedColor
-                    : previewSkinOption.isPremium
-                      ? accentColor
-                      : mutedColor,
-                }}
-              >
-                {isPreviewLocked ? 'Seeker Exclusive · Locked' : editorial.tier}
-              </Text>
-            </View>
-
-            <Text className="mt-0.5 text-[22px] font-extrabold" style={{ color: foregroundColor }}>
-              {previewSkinOption.label}
+            <Text
+              className="text-xs font-extrabold"
+              style={[styles.countText, { color: mutedColor }]}
+            >
+              {`${String(previewSlot + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`}
             </Text>
-
-            <Text className="mt-1 text-xs font-normal leading-snug" style={{ color: mutedColor }} numberOfLines={3}>
-              {isPreviewLocked
-                ? getLockedHeroSubtitle({ connectedAddress, seekerSession })
-                : editorial.subtitle}
-            </Text>
-
-            {/* Palette Swatch Dots */}
-            <View className="mt-2 flex-row items-center gap-1.5">
-              {(isPreviewLocked
-                ? ['#52525B', '#71717A', '#9CA3AF']
-                : [
-                    previewSkinOption.outerBody,
-                    previewSkinOption.insideFace,
-                    previewSkinOption.eyesAndMouth,
-                  ]
-              ).map((swatch, idx) => (
-                <View
-                  key={`${previewSkinId}-hero-swatch-${idx}`}
-                  className="h-2.5 w-2.5 rounded-full"
-                  style={{
-                    backgroundColor: swatch,
-                    borderColor,
-                    borderWidth: 1,
-                  }}
-                />
-              ))}
-            </View>
           </View>
         </View>
-      </View>
 
-      {/* Bottom Sheet Area: Horizontal Carousel of Real Bot Shots + Full-Width Accent 1 CTA */}
-      <View
-        className="border-t pt-4"
-        style={{
-          backgroundColor: surfaceColor,
-          borderTopColor: borderColor,
-          paddingBottom: 14,
-        }}
-      >
-        <ScrollView
-          ref={carouselRef}
-          contentContainerStyle={{
-            paddingHorizontal: 18,
-            gap: CAROUSEL_GAP,
-            paddingVertical: 4,
-          }}
-          horizontal
-          showsHorizontalScrollIndicator={false}
+        {/* Giant 2-Line Editorial Wordmark PRINTED BEHIND the 3D Wally */}
+        <View
+          pointerEvents="none"
+          style={[
+            styles.wordmarkSlot,
+            { top: stageTop + stageHeight * 0.06 },
+          ]}
         >
-          {WALLY_SKIN_OPTIONS.map((option, index) => {
-            const isLocked = !isWallySkinUnlocked(option.id, arcUnlocked)
-            const isSelected = option.id === previewSkinId
-            const isEquipped = !isLocked && option.id === equippedSkinId
-            return (
-              <SkinCarouselBox
-                key={option.id}
-                accentColor={accentColor}
-                borderColor={borderColor}
-                foregroundColor={foregroundColor}
-                isDark={isDark}
-                isEquipped={isEquipped}
-                isLocked={isLocked}
-                isSelected={isSelected}
-                mutedColor={mutedColor}
-                onPress={() => handleSelectPreview(option.id, index)}
-                option={option}
-              />
-            )
-          })}
-        </ScrollView>
-
-        <Text className="mt-3 text-center text-xs font-medium" style={{ color: mutedColor }}>
-          {isPreviewLocked
-            ? 'Verified Seeker Genesis Token unlocks Arc'
-            : 'You can change Wally’s skin anytime'}
-        </Text>
-
-        {/* Full-Width Primary CTA Button with horizontal padding */}
-        <View className="mt-2.5 px-5">
-          <EquipCtaButton
-            accentColor={accentColor}
+          <SkinWordmark
+            foregroundColor={foregroundColor}
+            hero={editorial.heroWord}
             isDark={isDark}
-            isEquipped={isPreviewEquipped}
             isLocked={isPreviewLocked}
-            isVerifying={isVerifying}
-            label={ctaLabel}
-            onPress={handlePrimaryButtonPress}
+            size={wordSize}
+            tail={editorial.tailWord}
           />
         </View>
+
+        {/* Large Unclipped 3D Stage (drag left/right directly spins Wally around Y axis) */}
+        <Animated.View
+          style={[
+            styles.stageSlot,
+            {
+              height: stageHeight,
+              top: stageTop,
+            },
+            stageDriftStyle,
+          ]}
+        >
+          <Wally3DView
+            allowLockedPreview
+            animationName={currentLoopAnimation}
+            cameraZ={4.25}
+            enableDragRotate
+            height={stageHeight}
+            mood="celebrating"
+            oneShotTrigger={oneShotTrigger}
+            onPressWally={handlePressWally}
+            showDebugChips={false}
+            skinId={previewSkinId}
+            transparentBackground
+          />
+
+          {isPreviewLocked ? (
+            <Pressable
+              accessibilityLabel={
+                connectedAddress ? 'Verify Seeker Genesis Token' : 'Locked for Seeker devices'
+              }
+              accessibilityRole="button"
+              disabled={isVerifying}
+              onPress={() => void handleVerifySeekerAndUnlock()}
+              style={[
+                styles.stageLockPill,
+                {
+                  bottom: compact ? 34 : 42,
+                  backgroundColor: isDark ? 'rgba(24,24,27,0.92)' : 'rgba(255,255,255,0.94)',
+                  borderColor: isDark ? '#3F3F46' : '#CBD5E1',
+                },
+              ]}
+            >
+              {isVerifying ? (
+                <ActivityIndicator color={isDark ? '#A1A1AA' : '#4B5563'} size="small" />
+              ) : (
+                <Ionicons color={isDark ? '#A1A1AA' : '#4B5563'} name="lock-closed" size={14} />
+              )}
+              <Text className="text-xs font-bold" style={{ color: isDark ? '#E4E4E7' : '#374151' }}>
+                {isVerifying ? 'Verifying Seeker...' : 'Special Skin for Seeker Users'}
+              </Text>
+            </Pressable>
+          ) : null}
+        </Animated.View>
+
+        {/* Bottom Dock: swipe horizontally on the strip or tap boxes to switch skins */}
+        <GestureDetector gesture={panGesture}>
+          <View pointerEvents="box-none" style={styles.foot}>
+            {/* Three Fact Chips */}
+            <View className="flex-row flex-wrap items-center justify-center gap-2 px-4">
+              {activeChips.map((chip) => (
+                <View
+                  key={`${previewSkinId}-${chip}`}
+                  style={[
+                    styles.factChip,
+                    {
+                      backgroundColor: isDark ? 'rgba(35,35,37,0.88)' : surfaceColor,
+                      borderColor,
+                    },
+                  ]}
+                >
+                  <Text className="text-[10px] font-extrabold tracking-wider" style={{ color: foregroundColor }}>
+                    {chip}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            {/* Robot Skin Boxes Strip ABOVE the Equip Button */}
+            <View style={styles.stripSlot}>
+              <RobotSkinStrip
+                accentColor={accentColor}
+                arcUnlocked={arcUnlocked}
+                borderColor={borderColor}
+                equippedSkinId={equippedSkinId}
+                isDark={isDark}
+                offset={offset}
+                onPick={selectSlot}
+                total={total}
+              />
+            </View>
+
+            {/* Full-Width Padded Primary Button (Accent 1 bg + White text) */}
+            <View style={styles.actionRow}>
+              <EquipCtaButton
+                accentColor={accentColor}
+                isDark={isDark}
+                isEquipped={isPreviewEquipped}
+                isLocked={isPreviewLocked}
+                isVerifying={isVerifying}
+                label={ctaLabel}
+                onPress={handlePrimaryButtonPress}
+              />
+            </View>
+          </View>
+        </GestureDetector>
       </View>
     </View>
   )
 }
 
-function SkinCarouselBox({
+function SkinStageBackdrop({
+  backgroundColor,
+  colors,
+  isDark,
+  offset,
+  total,
+}: {
+  backgroundColor: string
+  colors: readonly string[]
+  isDark: boolean
+  offset: SharedValue<number>
+  total: number
+}) {
+  const ramp = useMemo(() => [...colors, colors[0] ?? backgroundColor], [backgroundColor, colors])
+  const stops = useMemo(() => ramp.map((_, index) => index), [ramp])
+
+  const tintStyle = useAnimatedStyle(() => {
+    const position = total > 0 ? ((offset.get() % total) + total) % total : 0
+    return {
+      backgroundColor: interpolateColor(position, stops, ramp),
+    }
+  })
+
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Animated.View style={[StyleSheet.absoluteFill, tintStyle]} />
+      <Svg height="100%" width="100%">
+        <Defs>
+          <LinearGradient id="customizeFade" x1="0%" x2="0%" y1="0%" y2="100%">
+            <Stop offset="0%" stopColor={backgroundColor} stopOpacity={isDark ? '0.45' : '0.35'} />
+            <Stop offset="34%" stopColor={backgroundColor} stopOpacity="0.0" />
+            <Stop offset="70%" stopColor={backgroundColor} stopOpacity={isDark ? '0.45' : '0.5'} />
+            <Stop offset="90%" stopColor={backgroundColor} stopOpacity="1" />
+            <Stop offset="100%" stopColor={backgroundColor} stopOpacity="1" />
+          </LinearGradient>
+        </Defs>
+        <Rect fill="url(#customizeFade)" height="100%" width="100%" />
+      </Svg>
+    </View>
+  )
+}
+
+function SkinWordmark({
+  foregroundColor,
+  hero,
+  isDark,
+  isLocked,
+  size,
+  tail,
+}: {
+  foregroundColor: string
+  hero: string
+  isDark: boolean
+  isLocked: boolean
+  size: number
+  tail: string
+}) {
+  const enter = useSharedValue(0)
+
+  useEffect(() => {
+    enter.set(0)
+    enter.set(
+      withTiming(1, {
+        duration: 280,
+        easing: Easing.out(Easing.cubic),
+      }),
+    )
+  }, [enter, hero, tail])
+
+  const heroAnimStyle = useAnimatedStyle(() => ({
+    opacity: enter.value,
+    transform: [{ translateY: interpolate(enter.value, [0, 1], [10, 0]) }],
+  }))
+
+  return (
+    <View pointerEvents="none" style={styles.wordmarkHost}>
+      <Animated.Text
+        adjustsFontSizeToFit
+        numberOfLines={1}
+        style={[
+          styles.wordmarkHero,
+          heroAnimStyle,
+          {
+            color: isLocked ? (isDark ? 'rgba(250,250,250,0.45)' : 'rgba(17,24,39,0.45)') : foregroundColor,
+            fontSize: size,
+            lineHeight: size * 1.06,
+          },
+        ]}
+      >
+        {hero}
+      </Animated.Text>
+      <Text
+        adjustsFontSizeToFit
+        numberOfLines={1}
+        style={[
+          styles.wordmarkTail,
+          {
+            color: isDark ? 'rgba(250,250,250,0.12)' : 'rgba(17,24,39,0.1)',
+            fontSize: size,
+            lineHeight: size * 1.02,
+            marginTop: -size * 0.28,
+          },
+        ]}
+      >
+        {tail}
+      </Text>
+    </View>
+  )
+}
+
+function RobotSkinStrip({
+  accentColor,
+  arcUnlocked,
+  borderColor,
+  equippedSkinId,
+  isDark,
+  offset,
+  onPick,
+  total,
+}: {
+  accentColor: string
+  arcUnlocked: boolean
+  borderColor: string
+  equippedSkinId: WallySkinId
+  isDark: boolean
+  offset: SharedValue<number>
+  onPick: (slot: number) => void
+  total: number
+}) {
+  return (
+    <View pointerEvents="box-none" style={styles.stripHost}>
+      {WALLY_SKIN_OPTIONS.map((option, index) => (
+        <RobotSkinThumb
+          key={option.id}
+          accentColor={accentColor}
+          borderColor={borderColor}
+          index={index}
+          isDark={isDark}
+          isEquipped={option.id === equippedSkinId && isWallySkinUnlocked(option.id, arcUnlocked)}
+          isLocked={!isWallySkinUnlocked(option.id, arcUnlocked)}
+          offset={offset}
+          onPick={onPick}
+          option={option}
+          total={total}
+        />
+      ))}
+    </View>
+  )
+}
+
+const RobotSkinThumb = memo(function RobotSkinThumb({
   accentColor,
   borderColor,
-  foregroundColor,
+  index,
   isDark,
   isEquipped,
   isLocked,
-  isSelected,
-  mutedColor,
-  onPress,
+  offset,
+  onPick,
   option,
+  total,
 }: {
   accentColor: string
   borderColor: string
-  foregroundColor: string
+  index: number
   isDark: boolean
   isEquipped: boolean
   isLocked: boolean
-  isSelected: boolean
-  mutedColor: string
-  onPress: () => void
+  offset: SharedValue<number>
+  onPick: (slot: number) => void
   option: WallySkinOption
+  total: number
 }) {
-  const pressScale = useSharedValue(1)
+  const handlePress = useCallback(() => onPick(index), [index, onPick])
+  const editorial = SKIN_EDITORIAL_SPECS[option.id]
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: pressScale.value }],
-  }))
-
-  const copy = SKIN_EDITORIAL_COPY[option.id]
-  const boxBackground = isLocked
+  const boxBg = isLocked
     ? isDark
       ? '#1E1E24'
-      : '#E5E7EB'
+      : '#D4D4D8'
     : isDark
-      ? copy.tintBgDark
-      : copy.tintBg
+      ? editorial.boxTintDark
+      : editorial.boxTintLight
 
-  const boxBorderColor = isSelected
-    ? isLocked
-      ? isDark
-        ? '#71717A'
-        : '#6B7280'
-      : accentColor
-    : isLocked
-      ? isDark
-        ? '#2E2E36'
-        : '#D1D5DB'
-      : borderColor
+  const slotAnimStyle = useAnimatedStyle(() => {
+    const delta = cyclicCarouselDelta(index, offset.get(), total)
+    const dist = Math.abs(delta)
+    const scale = interpolate(dist, [0, 1], [BOX_SELECTED_SIZE / BOX_BASE_SIZE, 1], 'clamp')
+    const opacity = interpolate(dist, [0, 1.2, STRIP_REACH], [1, 0.72, 0], 'clamp')
+    return {
+      opacity,
+      zIndex: dist < 0.5 ? 10 : Math.round(10 - dist),
+      transform: [{ translateX: delta * STRIP_STRIDE }, { scale }],
+    }
+  })
+
+  const ringAnimStyle = useAnimatedStyle(() => {
+    const delta = cyclicCarouselDelta(index, offset.get(), total)
+    const dist = Math.abs(delta)
+    const isFocused = dist < 0.45
+    return {
+      borderColor: isFocused ? (isLocked ? (isDark ? '#71717A' : '#6B7280') : accentColor) : borderColor,
+      borderWidth: isFocused ? 2.2 : 1,
+    }
+  })
 
   return (
-    <Animated.View style={animatedStyle}>
+    <Animated.View style={[styles.thumbSlot, slotAnimStyle]}>
       <Pressable
         accessibilityLabel={isLocked ? `${option.label} skin locked for Seeker` : `${option.label} skin`}
         accessibilityRole="button"
-        accessibilityState={{ selected: isSelected }}
-        onPress={onPress}
-        onPressIn={() => {
-          pressScale.set(withTiming(0.94, { duration: 85 }))
-        }}
-        onPressOut={() => {
-          pressScale.set(withSpring(1, { damping: 15, stiffness: 260 }))
-        }}
-        style={{ width: CAROUSEL_ITEM_WIDTH, alignItems: 'center' }}
+        hitSlop={8}
+        onPress={handlePress}
       >
-        <View
-          style={[
-            styles.carouselBox,
-            {
-              backgroundColor: boxBackground,
-              borderColor: boxBorderColor,
-              borderWidth: isSelected ? 2.5 : 1,
-            },
-          ]}
-        >
+        <Animated.View style={[styles.thumbBox, { backgroundColor: boxBg }, ringAnimStyle]}>
           <Image
             resizeMode="contain"
             source={SKIN_SHOTS[option.id]}
-            style={[styles.carouselImage, isLocked ? { opacity: 0.26 } : undefined]}
+            style={[styles.thumbImage, isLocked ? { opacity: 0.24 } : undefined]}
           />
 
-          {/* Equipped check badge */}
           {isEquipped ? (
-            <View style={[styles.equippedDot, { backgroundColor: accentColor }]}>
-              <Ionicons color="#FFFFFF" name="checkmark" size={10} />
+            <View style={[styles.equippedBadge, { backgroundColor: accentColor }]}>
+              <Ionicons color="#FFFFFF" name="checkmark" size={9} />
             </View>
           ) : null}
 
-          {/* Locked overlay badge for non-Seeker Arc */}
           {isLocked ? (
             <View
               style={[
-                styles.carouselLockBadge,
+                styles.thumbLockOverlay,
                 {
-                  backgroundColor: isDark ? 'rgba(24,24,27,0.9)' : 'rgba(255,255,255,0.92)',
+                  backgroundColor: isDark ? 'rgba(24,24,27,0.9)' : 'rgba(255,255,255,0.9)',
                   borderColor: isDark ? '#3F3F46' : '#CBD5E1',
                 },
               ]}
             >
-              <Ionicons color={isDark ? '#A1A1AA' : '#4B5563'} name="lock-closed" size={15} />
+              <Ionicons color={isDark ? '#A1A1AA' : '#4B5563'} name="lock-closed" size={13} />
             </View>
           ) : null}
-        </View>
-
-        <Text
-          className="mt-1.5 text-center text-[11px] font-bold"
-          numberOfLines={1}
-          style={{
-            color: isLocked ? mutedColor : isSelected ? foregroundColor : mutedColor,
-          }}
-        >
-          {option.label}
-        </Text>
+        </Animated.View>
       </Pressable>
     </Animated.View>
   )
-}
+})
 
 function EquipCtaButton({
   accentColor,
@@ -721,18 +797,22 @@ function EquipCtaButton({
     transform: [{ scale: pressScale.value }],
   }))
 
-  const buttonBg = isLocked ? (isDark ? '#3F3F46' : '#9CA3AF') : accentColor
+  const isButtonDisabled = isLocked || isVerifying
+  const buttonBg = isLocked ? (isDark ? '#2E2E34' : '#D1D5DB') : accentColor
+  const buttonTextColor = isLocked ? (isDark ? '#A1A1AA' : '#6B7280') : '#FFFFFF'
 
   return (
     <Animated.View style={animatedStyle}>
       <Pressable
         accessibilityLabel={label}
         accessibilityRole="button"
-        accessibilityState={{ disabled: isVerifying }}
-        disabled={isVerifying}
+        accessibilityState={{ disabled: isButtonDisabled }}
+        disabled={isButtonDisabled}
         onPress={onPress}
         onPressIn={() => {
-          pressScale.set(withTiming(0.98, { duration: 80 }))
+          if (!isButtonDisabled) {
+            pressScale.set(withTiming(0.97, { duration: 90, easing: Easing.out(Easing.cubic) }))
+          }
         }}
         onPressOut={() => {
           pressScale.set(withSpring(1, { damping: 16, stiffness: 280 }))
@@ -741,102 +821,172 @@ function EquipCtaButton({
           styles.ctaButton,
           {
             backgroundColor: buttonBg,
-            opacity: isEquipped ? 0.85 : 1,
+            elevation: isLocked ? 0 : 3,
+            opacity: isLocked ? 0.72 : isEquipped ? 0.86 : 1,
+            shadowOpacity: isLocked ? 0 : 0.24,
           },
         ]}
       >
         {isVerifying ? (
-          <ActivityIndicator color="#FFFFFF" size="small" />
+          <ActivityIndicator color={buttonTextColor} size="small" />
         ) : isLocked ? (
-          <Ionicons color="#FFFFFF" name="lock-closed" size={16} />
+          <Ionicons color={buttonTextColor} name="lock-closed" size={16} />
         ) : isEquipped ? (
           <Ionicons color="#FFFFFF" name="checkmark-circle" size={18} />
         ) : null}
-        <Text className="text-base font-extrabold text-white">{label}</Text>
+        <Text className="text-[15px] font-extrabold tracking-wide" style={{ color: buttonTextColor }}>
+          {label}
+        </Text>
+        {!isLocked ? <View pointerEvents="none" style={styles.ctaTopHighlight} /> : null}
       </Pressable>
     </Animated.View>
   )
 }
 
 const styles = StyleSheet.create({
-  carouselBox: {
-    alignItems: 'center',
-    borderRadius: 20,
-    height: CAROUSEL_ITEM_WIDTH,
-    justifyContent: 'center',
-    overflow: 'hidden',
-    position: 'relative',
-    width: CAROUSEL_ITEM_WIDTH,
+  actionRow: {
+    paddingHorizontal: 18,
+    paddingTop: 14,
   },
-  carouselImage: {
-    height: 76,
-    width: 76,
-  },
-  carouselLockBadge: {
-    alignItems: 'center',
-    borderRadius: 15,
-    borderWidth: 1,
-    height: 30,
-    justifyContent: 'center',
-    position: 'absolute',
-    width: 30,
+  countText: {
+    fontVariant: ['tabular-nums'],
+    letterSpacing: 1.2,
   },
   ctaButton: {
     alignItems: 'center',
-    borderRadius: 16,
+    borderRadius: 17,
     elevation: 3,
     flexDirection: 'row',
     gap: 8,
     height: 54,
     justifyContent: 'center',
+    overflow: 'hidden',
     paddingHorizontal: 20,
     shadowColor: '#02A9EF',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.22,
+    shadowOpacity: 0.24,
     shadowRadius: 12,
     width: '100%',
   },
-  equippedDot: {
-    alignItems: 'center',
-    borderRadius: 9,
-    height: 18,
-    justifyContent: 'center',
+  ctaTopHighlight: {
+    backgroundColor: 'rgba(255,255,255,0.28)',
+    height: StyleSheet.hairlineWidth,
+    left: 14,
     position: 'absolute',
-    right: 6,
-    top: 6,
-    width: 18,
-  },
-  heroModelWrapper: {
-    bottom: 0,
-    justifyContent: 'center',
-    position: 'absolute',
-    right: -24,
+    right: 14,
     top: 0,
-    width: '72%',
   },
-  speechBubble: {
-    borderBottomLeftRadius: 4,
-    borderBottomRightRadius: 12,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
-    elevation: 2,
-    paddingHorizontal: 10,
+  equippedBadge: {
+    alignItems: 'center',
+    borderRadius: 7,
+    height: 14,
+    justifyContent: 'center',
+    position: 'absolute',
+    right: 4,
+    top: 4,
+    width: 14,
+  },
+  factChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 11,
     paddingVertical: 5,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.14,
-    shadowRadius: 5,
   },
-  stageLockOverlay: {
+  foot: {
+    bottom: 0,
+    left: 0,
+    paddingBottom: 14,
+    position: 'absolute',
+    right: 0,
+    zIndex: 20,
+  },
+  header: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    left: 0,
+    paddingHorizontal: 18,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    zIndex: 20,
+  },
+  stageLockPill: {
     alignItems: 'center',
     alignSelf: 'center',
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
     bottom: 14,
     flexDirection: 'row',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     position: 'absolute',
+  },
+  stageSlot: {
+    alignSelf: 'center',
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    zIndex: 10,
+  },
+  stripHost: {
+    alignItems: 'center',
+    height: BOX_SELECTED_SIZE + 8,
+    justifyContent: 'center',
+    left: 0,
+    position: 'absolute',
+    right: 0,
+  },
+  stripSlot: {
+    height: BOX_SELECTED_SIZE + 8,
+    marginTop: 14,
+  },
+  thumbBox: {
+    alignItems: 'center',
+    borderRadius: 16,
+    height: BOX_BASE_SIZE,
+    justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
+    width: BOX_BASE_SIZE,
+  },
+  thumbImage: {
+    height: BOX_BASE_SIZE - 6,
+    width: BOX_BASE_SIZE - 6,
+  },
+  thumbLockOverlay: {
+    alignItems: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+    height: 24,
+    justifyContent: 'center',
+    position: 'absolute',
+    width: 24,
+  },
+  thumbSlot: {
+    height: BOX_BASE_SIZE,
+    position: 'absolute',
+    width: BOX_BASE_SIZE,
+  },
+  wordmarkHero: {
+    fontFamily: 'Manrope_800ExtraBold',
+    letterSpacing: -2.2,
+  },
+  wordmarkHost: {
+    left: 0,
+    paddingHorizontal: 16,
+    position: 'absolute',
+    right: 0,
+  },
+  wordmarkSlot: {
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    zIndex: 1,
+  },
+  wordmarkTail: {
+    fontFamily: 'Manrope_800ExtraBold',
+    letterSpacing: -2,
   },
 })
