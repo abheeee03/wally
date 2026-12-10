@@ -1,3 +1,4 @@
+import { useStore } from '@nanostores/react'
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl'
 import { Accelerometer } from 'expo-sensors'
 import { Chip } from 'heroui-native/chip'
@@ -7,6 +8,15 @@ import * as THREE from 'three'
 
 import { loadWallyGlbModel } from '@/features/caretaker/lib/load-glb-model'
 import type { WallyMood } from '@/features/caretaker/types'
+import {
+  $arcUnlocked,
+  $wallySkin,
+  getWallySkinOption,
+  resolveEffectiveWallySkin,
+  type WallyModelVariant,
+  type WallySkinId,
+  type WallySkinOption,
+} from '@/features/caretaker/wally-appearance'
 import {
   shouldShowBattery,
   shouldShowCharger,
@@ -28,7 +38,111 @@ const MOOD_GLOW_COLOR: Record<WallyMood, number> = {
 
 const CROSSFADE_SECONDS = 0.4
 
-export function Wally3DView({
+interface SkinMaterialTargets {
+  eyes: THREE.MeshStandardMaterial[]
+  face: THREE.MeshStandardMaterial[]
+  shell: THREE.MeshStandardMaterial[]
+  trim: THREE.MeshStandardMaterial[]
+}
+
+function applyWallySkinToMaterials(skin: WallySkinOption, targets: SkinMaterialTargets) {
+  if (skin.modelVariant !== 'default') {
+    return
+  }
+
+  for (const mat of targets.shell) {
+    mat.color.setHex(skin.outerBodyNumber)
+    mat.needsUpdate = true
+  }
+
+  for (const mat of targets.face) {
+    mat.color.setHex(skin.insideFaceNumber)
+    mat.needsUpdate = true
+  }
+
+  for (const mat of targets.eyes) {
+    mat.map = null
+    mat.emissiveMap = null
+    mat.color.setHex(skin.eyesAndMouthNumber)
+    if (skin.eyesGlow) {
+      mat.emissive.setHex(skin.eyesAndMouthNumber)
+      mat.emissiveIntensity = 0.95
+    } else {
+      mat.emissive.setHex(0x000000)
+      mat.emissiveIntensity = 0
+    }
+    mat.needsUpdate = true
+  }
+
+  for (const mat of targets.trim) {
+    mat.color.setHex(skin.trimGlowNumber)
+    mat.emissive.setHex(skin.trimGlowNumber)
+    mat.needsUpdate = true
+  }
+}
+
+function createStudioEnvTexture(): THREE.DataTexture {
+  const width = 32
+  const height = 16
+  const data = new Uint8Array(width * height * 4)
+  for (let y = 0; y < height; y++) {
+    const v = y / (height - 1) // 0 = bottom, 1 = top
+    for (let x = 0; x < width; x++) {
+      const u = x / (width - 1)
+      const sky = Math.pow(v, 0.8)
+      const hotspot1 = Math.exp(-Math.pow((u - 0.25) * 4, 2) - Math.pow((v - 0.78) * 4, 2))
+      const hotspot2 = Math.exp(-Math.pow((u - 0.78) * 4, 2) - Math.pow((v - 0.65) * 4, 2))
+      const r = Math.min(255, Math.round(52 + sky * 135 + hotspot1 * 120 + hotspot2 * 70))
+      const g = Math.min(255, Math.round(60 + sky * 145 + hotspot1 * 125 + hotspot2 * 95))
+      const b = Math.min(255, Math.round(74 + sky * 165 + hotspot1 * 130 + hotspot2 * 125))
+      const idx = (y * width + x) * 4
+      data[idx] = r
+      data[idx + 1] = g
+      data[idx + 2] = b
+      data[idx + 3] = 255
+    }
+  }
+  const tex = new THREE.DataTexture(data, width, height, THREE.RGBAFormat)
+  tex.mapping = THREE.EquirectangularReflectionMapping
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.needsUpdate = true
+  return tex
+}
+
+export interface Wally3DViewProps {
+  mood: WallyMood
+  animationName: WallyAnimationName
+  skinId?: WallySkinId
+  oneShotTrigger?: { name: WallyAnimationName; nonce: number | string } | null
+  questionFace?: boolean
+  mouthOverride?: FaceFeatureOverride
+  tearsOverride?: FaceFeatureOverride
+  transparentBackground?: boolean
+  showDebugChips?: boolean
+  height?: number
+  cameraZ?: number
+  onPressWally?: () => void
+}
+
+export function Wally3DView(props: Wally3DViewProps) {
+  const savedSkin = useStore($wallySkin)
+  const arcUnlocked = useStore($arcUnlocked)
+  const effectiveSkinId = resolveEffectiveWallySkin(props.skinId ?? savedSkin, arcUnlocked)
+  const activeSkinOption = getWallySkinOption(effectiveSkinId)
+
+  return (
+    <Wally3DCanvas
+      key={activeSkinOption.modelVariant}
+      {...props}
+      activeSkinId={activeSkinOption.id}
+      modelVariant={activeSkinOption.modelVariant}
+    />
+  )
+}
+
+function Wally3DCanvas({
+  activeSkinId,
+  modelVariant,
   mood,
   animationName,
   oneShotTrigger,
@@ -40,18 +154,9 @@ export function Wally3DView({
   height = 260,
   cameraZ = 4.1,
   onPressWally,
-}: {
-  mood: WallyMood
-  animationName: WallyAnimationName
-  oneShotTrigger?: { name: WallyAnimationName; nonce: number | string } | null
-  questionFace?: boolean
-  mouthOverride?: FaceFeatureOverride
-  tearsOverride?: FaceFeatureOverride
-  transparentBackground?: boolean
-  showDebugChips?: boolean
-  height?: number
-  cameraZ?: number
-  onPressWally?: () => void
+}: Wally3DViewProps & {
+  activeSkinId: WallySkinId
+  modelVariant: WallyModelVariant
 }) {
   const { theme } = useUniwind()
   const isDark = theme === 'dark'
@@ -77,6 +182,8 @@ export function Wally3DView({
   const actionsRef = useRef<Map<string, THREE.AnimationAction>>(new Map())
   const currentActionRef = useRef<THREE.AnimationAction | null>(null)
   const rimLightRef = useRef<THREE.DirectionalLight | null>(null)
+  const skinTargetsRef = useRef<SkinMaterialTargets>({ eyes: [], face: [], shell: [], trim: [] })
+  const skinIdRef = useRef<WallySkinId>(activeSkinId)
   const tiltTargetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
   const frameIdRef = useRef<number | null>(null)
   const mountedRef = useRef(true)
@@ -219,6 +326,12 @@ export function Wally3DView({
     }
   }, [mood])
 
+  // Apply customized skin colors (Outer Body, Inside Face, Eyes & Mouth, Trim)
+  useEffect(() => {
+    skinIdRef.current = activeSkinId
+    applyWallySkinToMaterials(getWallySkinOption(activeSkinId), skinTargetsRef.current)
+  }, [activeSkinId])
+
   async function handleContextCreate(gl: ExpoWebGLRenderingContext) {
     try {
       if (!mountedRef.current) return
@@ -256,14 +369,23 @@ export function Wally3DView({
       renderer.toneMappingExposure = 1.15
 
       const scene = new THREE.Scene()
+      if (modelVariant !== 'default') {
+        scene.environment = createStudioEnvTexture()
+        scene.environmentIntensity = 1.15
+      }
       const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100)
       camera.position.set(0, 0.1, cameraZRef.current)
       camera.lookAt(0, -0.05, 0)
 
-      const ambientLight = new THREE.AmbientLight(0xffffff, 1.4)
+      const ambientLight = new THREE.AmbientLight(0xffffff, modelVariant !== 'default' ? 1.55 : 1.4)
       scene.add(ambientLight)
 
-      const keyLight = new THREE.DirectionalLight(0xffffff, 2.0)
+      if (modelVariant !== 'default') {
+        const hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x334155, 1.1)
+        scene.add(hemiLight)
+      }
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, modelVariant !== 'default' ? 2.2 : 2.0)
       keyLight.position.set(2.5, 4, 3.5)
       scene.add(keyLight)
 
@@ -276,13 +398,56 @@ export function Wally3DView({
       scene.add(rimLight)
       rimLightRef.current = rimLight
 
-      const loaded = await loadWallyGlbModel()
+      const loaded = await loadWallyGlbModel(modelVariant)
       if (!mountedRef.current) {
         renderer.dispose()
         return
       }
 
       scene.add(loaded.pivot)
+
+      const shellMats = new Set<THREE.MeshStandardMaterial>()
+      const faceMats = new Set<THREE.MeshStandardMaterial>()
+      const eyeMats = new Set<THREE.MeshStandardMaterial>()
+      const trimMats = new Set<THREE.MeshStandardMaterial>()
+
+      loaded.gltf.scene.traverse((child) => {
+        if (!(child as THREE.Mesh).isMesh) return
+        const mesh = child as THREE.Mesh
+        const isVisorMesh = mesh.name === 'Bot_Visor_Mesh' || mesh.name === 'Bot_Visor'
+
+        if (isVisorMesh) {
+          // Clone visor material so recoloring Inside Face doesn't affect arm/ear trim
+          if (Array.isArray(mesh.material)) {
+            mesh.material = mesh.material.map((m) => (m instanceof THREE.MeshStandardMaterial ? m.clone() : m))
+          } else if (mesh.material instanceof THREE.MeshStandardMaterial) {
+            mesh.material = mesh.material.clone()
+          }
+        }
+
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+        for (const mat of mats) {
+          if (!(mat instanceof THREE.MeshStandardMaterial)) continue
+          if (mat.name === 'Mat_Ceramic_White') {
+            shellMats.add(mat)
+          } else if (isVisorMesh && mat.name === 'Mat_Visor_Black') {
+            faceMats.add(mat)
+          } else if (mat.name === 'Mat_Glow_Eyes') {
+            eyeMats.add(mat)
+          } else if (mat.name === 'Mat_Glow_Cyan') {
+            trimMats.add(mat)
+          }
+        }
+      })
+
+      const targets: SkinMaterialTargets = {
+        eyes: Array.from(eyeMats),
+        face: Array.from(faceMats),
+        shell: Array.from(shellMats),
+        trim: Array.from(trimMats),
+      }
+      applyWallySkinToMaterials(getWallySkinOption(skinIdRef.current), targets)
+      skinTargetsRef.current = targets
 
       const mixer = new THREE.AnimationMixer(loaded.gltf.scene)
       mixerRef.current = mixer

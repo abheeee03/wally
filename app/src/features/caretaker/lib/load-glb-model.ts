@@ -4,8 +4,11 @@ import { decode as decodePng } from 'fast-png'
 import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
+import WALLY_ARC_MODEL_ASSET from '@/assets/models/wally-arc.glb'
+import WALLY_GREENY_MODEL_ASSET from '@/assets/models/wally-greeny.glb'
 import WALLY_MODEL_ASSET from '@/assets/models/wally.glb'
 import { createPixelQuestionFaceGroup } from '@/features/caretaker/lib/question-face'
+import type { WallyModelVariant } from '@/features/caretaker/wally-appearance'
 
 function toRgbaBuffer(
   rawData: Uint8Array | Uint8ClampedArray | Uint16Array,
@@ -160,8 +163,14 @@ export interface LoadedWallyModel {
   questionFaceNode: THREE.Group | null
 }
 
-export async function loadWallyGlbModel(): Promise<LoadedWallyModel> {
-  const asset = Asset.fromModule(WALLY_MODEL_ASSET)
+export async function loadWallyGlbModel(variant: WallyModelVariant = 'default'): Promise<LoadedWallyModel> {
+  const assetModule =
+    variant === 'arc'
+      ? WALLY_ARC_MODEL_ASSET
+      : variant === 'greeny'
+        ? WALLY_GREENY_MODEL_ASSET
+        : WALLY_MODEL_ASSET
+  const asset = Asset.fromModule(assetModule)
   const arrayBuffer = await readAssetArrayBuffer(asset)
   const loader = createRnGltfLoader()
   const gltf = await loader.parseAsync(arrayBuffer, '')

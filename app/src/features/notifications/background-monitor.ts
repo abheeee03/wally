@@ -180,14 +180,24 @@ export async function runGuardScan(options?: {
     bypassCooldowns: options?.bypassCooldowns,
   })
 
-  await setAlertState(diff.nextState)
-
   let alertSentTitle: string | null = null
+  let permissionBlocked = false
   if (diff.emittedAlert) {
     const id = await dispatchAlertNotificationNow(diff.emittedAlert)
     if (id) {
       alertSentTitle = diff.emittedAlert.title
+      await setAlertState(diff.nextState)
+    } else {
+      permissionBlocked = true
+      // Keep baseline cooldowns intact so the alert can still fire once permission is granted
+      await setAlertState({
+        ...diff.nextState,
+        cooldowns: prevState.cooldowns,
+        nonCriticalDailyCount: prevState.nonCriticalDailyCount,
+      })
     }
+  } else {
+    await setAlertState(diff.nextState)
   }
 
   const parts = [
@@ -195,9 +205,11 @@ export async function runGuardScan(options?: {
     `${diff.thinPoolCount} thin pool${diff.thinPoolCount === 1 ? '' : 's'}`,
     alertSentTitle
       ? `Alert sent: "${alertSentTitle}"`
-      : diff.suppressedReason
-        ? `${diff.suppressedReason}`
-        : '0 new alerts · Widget synced',
+      : permissionBlocked && diff.emittedAlert
+        ? `Alert ready ("${diff.emittedAlert.title}") · Grant notification permission to show banner`
+        : diff.suppressedReason
+          ? `${diff.suppressedReason}`
+          : '0 new alerts · Widget synced',
   ]
 
   return {

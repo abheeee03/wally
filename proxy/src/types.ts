@@ -2,6 +2,28 @@ export interface Env {
   COINGECKO_API_KEY?: string | undefined
   COINGECKO_API_BASE_URL?: string | undefined
   ALLOWED_ORIGINS?: string | undefined
+  SOLANA_MAINNET_RPC_URL?: string | undefined
+  SEEKER_DEV_ALLOWLIST?: string | undefined
+}
+
+export interface SiwsNoncePayload {
+  chainId: 'solana:mainnet'
+  domain: string
+  expirationTime: string
+  issuedAt: string
+  nonce: string
+  statement: string
+  uri: string
+  version: '1'
+}
+
+export interface SiwsVerifyResponse {
+  address: string
+  verified: true
+  isSeeker: boolean
+  mintAddresses: string[]
+  unlockedSkins: ('arc')[]
+  verifiedAt: string
 }
 
 export interface HealthResponse {

@@ -16,6 +16,8 @@ export function getEnvFromProcess(): Env {
     COINGECKO_API_KEY: process.env.COINGECKO_API_KEY,
     COINGECKO_API_BASE_URL: process.env.COINGECKO_API_BASE_URL,
     ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS,
+    SOLANA_MAINNET_RPC_URL: process.env.SOLANA_MAINNET_RPC_URL,
+    SEEKER_DEV_ALLOWLIST: process.env.SEEKER_DEV_ALLOWLIST,
   }
 }
 
@@ -39,7 +41,7 @@ export function buildCorsHeaders(request: Request, env: Env): Record<string, str
 
   return {
     'Access-Control-Allow-Origin': allowOrigin,
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',

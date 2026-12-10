@@ -7,7 +7,14 @@ import { Card } from 'heroui-native/card'
 import { Chip } from 'heroui-native/chip'
 import { Pressable, Switch, Text, View } from 'react-native'
 
+import { CustomizeIcon } from '@/components/icons/customize'
 import { $demoWalletEnabled, DEMO_TRENCH_WALLET_ADDRESS, setDemoWalletEnabled } from '@/features/caretaker/demo-wallet'
+import {
+  $arcUnlocked,
+  $wallySkin,
+  getWallySkinOption,
+  resolveEffectiveWallySkin,
+} from '@/features/caretaker/wally-appearance'
 import { useCSSVariable } from 'uniwind'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { ShellUiThemeSwitcher } from '@/features/shell/ui/shell-ui-theme-switcher'
@@ -22,6 +29,9 @@ export function SettingsFeatureEntry() {
   const wallet = useMobileWallet()
   const tintColor = useCSSVariable('--accent') as string
   const isDemoEnabled = useStore($demoWalletEnabled)
+  const wallySkinId = useStore($wallySkin)
+  const arcUnlocked = useStore($arcUnlocked)
+  const wallySkinOption = getWallySkinOption(resolveEffectiveWallySkin(wallySkinId, arcUnlocked))
   const appName = Constants.expoConfig?.name ?? 'Wally'
   const appVersion = packageJson.version
 
@@ -58,6 +68,30 @@ export function SettingsFeatureEntry() {
         <WidgetSettingsCard refreshKey={`${Boolean(wallet.account)}:${isDemoEnabled}`} />
 
         <CaretakerAlertsCard />
+
+        <Link asChild href="/customize">
+          <Pressable accessibilityRole="button">
+            <Card className="gap-2 p-5">
+              <View className="flex-row items-center gap-2">
+                <CustomizeIcon color={tintColor} size={22} />
+                <Card.Title className="flex-1 text-xl font-bold">Customize Wally</Card.Title>
+                <View
+                  className="h-3.5 w-3.5 rounded-full"
+                  style={{
+                    backgroundColor: wallySkinOption.outerBody,
+                    borderColor: wallySkinOption.previewShadow,
+                    borderWidth: 1,
+                  }}
+                />
+                <Text className="text-xs font-semibold text-muted">{wallySkinOption.label}</Text>
+                <Ionicons color={tintColor} name="chevron-forward" size={18} />
+              </View>
+              <Card.Description className="leading-relaxed">
+                Preview and switch Wally&apos;s robot skin palette.
+              </Card.Description>
+            </Card>
+          </Pressable>
+        </Link>
 
         <Link asChild href="/settings/cluster">
           <Pressable accessibilityRole="button">

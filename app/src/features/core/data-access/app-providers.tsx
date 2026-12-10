@@ -12,6 +12,7 @@ import { ClusterProvider, useAppCluster } from '@/features/cluster/data-access/c
 import { createClusterProps } from '@/features/cluster/data-access/create-cluster-props'
 import { NotificationLifecycleBridge } from '@/features/notifications/use-notification-lifecycle'
 import { ShellUiThemeStatusBar } from '@/features/shell/ui/shell-ui-theme-status-bar'
+import { SeekerVerificationBridge } from '@/features/wallet/ui/seeker-verification-bridge'
 
 const identity: AppIdentity = { name: 'Wally', uri: 'wally://wally' }
 const queryClient = new QueryClient()
@@ -45,6 +46,7 @@ function AppWalletProviders({ children }: PropsWithChildren) {
     <MobileWalletProvider cluster={cluster} identity={identity}>
       <View className="flex-1 bg-white dark:bg-black">
         <NotificationLifecycleBridge />
+        <SeekerVerificationBridge />
         {children}
         <ShellUiThemeStatusBar />
       </View>

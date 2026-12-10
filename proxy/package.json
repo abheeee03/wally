@@ -17,5 +17,10 @@
     "tsx": "^4.19.4",
     "typescript": "^5.8.3",
     "vitest": "^4.1.2"
+  },
+  "dependencies": {
+    "@solana-mobile/skr-genesis-token": "^1.0.1",
+    "@solana/kit": "^8.6.0",
+    "@solana/wallet-standard-util": "^1.2.0"
   }
 }

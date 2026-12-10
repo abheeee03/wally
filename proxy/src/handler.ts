@@ -9,6 +9,7 @@ import {
 import { handleHealth } from './routes/health.js'
 import { handleMarketPulse } from './routes/market-pulse.js'
 import { handleNews } from './routes/news.js'
+import { handleSiwsNonce, handleSiwsVerify } from './routes/siws.js'
 import { handleTokenAudit } from './routes/token-audit.js'
 import { handleWalletSummary } from './routes/wallet-summary.js'
 
@@ -70,12 +71,22 @@ export async function handleRequest(
       return await handleTokenAudit(request, env, corsHeaders, fetcher)
     }
 
+    if (request.method === 'POST' && pathname === '/siws/nonce') {
+      return handleSiwsNonce(corsHeaders)
+    }
+
+    if (request.method === 'POST' && pathname === '/siws/verify') {
+      return await handleSiwsVerify(request, env, corsHeaders)
+    }
+
     if (
       pathname === '/health' ||
       pathname === '/wallet-summary' ||
       pathname === '/market-pulse' ||
       pathname === '/news' ||
-      pathname === '/token-audit'
+      pathname === '/token-audit' ||
+      pathname === '/siws/nonce' ||
+      pathname === '/siws/verify'
     ) {
       return jsonResponse(
         { error: `Method ${request.method} not allowed` },

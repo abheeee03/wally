@@ -21,7 +21,11 @@ import {
   enableBackgroundGuard,
   runGuardScan,
 } from '@/features/notifications/background-monitor'
-import { scheduleTestAlertNotification, syncDailyCheckInSchedule } from '@/features/notifications/notification-service'
+import {
+  ensureNotificationPermission,
+  scheduleTestAlertNotification,
+  syncDailyCheckInSchedule,
+} from '@/features/notifications/notification-service'
 import { useCSSVariable } from 'uniwind'
 
 export function CaretakerAlertsCard() {
@@ -94,6 +98,7 @@ export function CaretakerAlertsCard() {
   async function handleRunGuardScanNow() {
     setIsScanning(true)
     try {
+      await ensureNotificationPermission()
       const result = await runGuardScan({
         bypassCooldowns: true,
         targetOverride: activeAddress

@@ -18,6 +18,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { CustomizeIcon } from '@/components/icons/customize'
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
 import { getBriefSignalSummary, pickWallyBriefReadout } from '@/features/caretaker/brief-me'
 import { $briefIndex, $latestBriefReadout, setLatestBriefReadout } from '@/features/caretaker/brief-me-store'
@@ -813,6 +814,27 @@ export function CompanionDashboard({
     >
       <View className="relative pb-6" style={{ paddingTop: insets.top + 16 }}>
         <SkyGradientBackdrop isDark={isDark} />
+
+        {/* Top-right floating Customize button */}
+        <Pressable
+          accessibilityLabel="Customize Wally appearance"
+          accessibilityRole="button"
+          className="absolute right-4 z-10 flex-row items-center gap-1.5 rounded-full border px-3 py-1.5"
+          onPress={() => {
+            triggerChipHaptic()
+            router.push('/customize')
+          }}
+          style={{
+            backgroundColor: isDark ? 'rgba(35,35,37,0.85)' : 'rgba(255,255,255,0.88)',
+            borderColor,
+            top: insets.top + 12,
+          }}
+        >
+          <CustomizeIcon color={tintColor} size={16} />
+          <Text className="text-xs font-bold" style={{ color: isDark ? '#FAFAFA' : '#111827' }}>
+            Customize
+          </Text>
+        </Pressable>
 
         {/* Top Wally Talks greeting — animated Zzz while sleeping, then staggered dialogue once API data loads */}
         {isSleepingPhase ? (

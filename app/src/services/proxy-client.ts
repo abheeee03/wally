@@ -111,6 +111,33 @@ export interface NewsResponse {
   attribution: string
 }
 
+export interface SiwsNoncePayload {
+  chainId: 'solana:mainnet'
+  domain: string
+  expirationTime: string
+  issuedAt: string
+  nonce: string
+  statement: string
+  uri: string
+  version: '1'
+}
+
+export interface SiwsVerifyRequest {
+  address: string
+  nonce: string
+  signature: number[]
+  signedMessage: number[]
+}
+
+export interface SiwsVerifyResponse {
+  address: string
+  verified: boolean
+  isSeeker: boolean
+  mintAddresses: string[]
+  unlockedSkins: string[]
+  verifiedAt: string
+}
+
 export function getProxyBaseUrl(): string {
   const url = process.env.EXPO_PUBLIC_PROXY_URL?.trim()
   if (!url) {
@@ -119,13 +146,23 @@ export function getProxyBaseUrl(): string {
   return url.replace(/\/+$/, '')
 }
 
-async function fetchProxyJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+async function requestProxyJson<T>(
+  path: string,
+  options: { method?: 'GET' | 'POST'; body?: unknown; signal?: AbortSignal } = {},
+): Promise<T> {
   const baseUrl = getProxyBaseUrl()
+  const { method = 'GET', body, signal } = options
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+  }
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+  }
+
   const response = await fetch(`${baseUrl}${path}`, {
-    method: 'GET',
-    headers: {
-      Accept: 'application/json',
-    },
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
     signal,
   })
 
@@ -143,6 +180,18 @@ async function fetchProxyJson<T>(path: string, signal?: AbortSignal): Promise<T>
   }
 
   return (await response.json()) as T
+}
+
+function fetchProxyJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  return requestProxyJson<T>(path, { method: 'GET', signal })
+}
+
+export function fetchSiwsNonce(signal?: AbortSignal): Promise<SiwsNoncePayload> {
+  return requestProxyJson<SiwsNoncePayload>('/siws/nonce', { method: 'POST', signal })
+}
+
+export function verifySiwsSeeker(body: SiwsVerifyRequest, signal?: AbortSignal): Promise<SiwsVerifyResponse> {
+  return requestProxyJson<SiwsVerifyResponse>('/siws/verify', { method: 'POST', body, signal })
 }
 
 export function fetchProxyHealth(signal?: AbortSignal): Promise<HealthResponse> {

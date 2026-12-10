@@ -1,10 +1,12 @@
 import { useStore } from '@nanostores/react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useRouter } from 'expo-router'
 import { Button } from 'heroui-native/button'
 import { useEffect, useState } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { CustomizeIcon } from '@/components/icons/customize'
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
 import { $demoWalletEnabled, setDemoWalletEnabled } from '@/features/caretaker/demo-wallet'
 import { triggerTapHaptic, useWallyAudio } from '@/features/caretaker/lib/feedback'
@@ -17,16 +19,18 @@ import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-bu
 import { resetWallyWidget } from '@/features/widget/sync-widget'
 
 export function WalletFeatureEntry() {
+  const router = useRouter()
   const wallet = useMobileWallet()
   const isDemoEnabled = useStore($demoWalletEnabled)
   const insets = useSafeAreaInsets()
   const { theme } = useUniwind()
   const isDark = theme === 'dark'
-  const [pageBgColor, primaryColor, borderColor] = useCSSVariable(['--background', '--surface', '--border']) as [
-    string,
-    string,
-    string,
-  ]
+  const [pageBgColor, primaryColor, borderColor, tintColor] = useCSSVariable([
+    '--background',
+    '--surface',
+    '--border',
+    '--accent',
+  ]) as [string, string, string, string]
   const { playTapSound } = useWallyAudio()
 
   const [tapState, setTapState] = useState<{
@@ -65,6 +69,26 @@ export function WalletFeatureEntry() {
     >
       <View className="relative flex-1 justify-between pb-6" style={{ paddingTop: insets.top + 16 }}>
         <SkyGradientBackdrop isDark={isDark} />
+
+        <Pressable
+          accessibilityLabel="Customize Wally appearance"
+          accessibilityRole="button"
+          className="absolute right-4 z-10 flex-row items-center gap-1.5 rounded-full border px-3 py-1.5"
+          onPress={() => {
+            triggerTapHaptic()
+            router.push('/customize')
+          }}
+          style={{
+            backgroundColor: isDark ? 'rgba(35,35,37,0.85)' : 'rgba(255,255,255,0.88)',
+            borderColor,
+            top: insets.top + 12,
+          }}
+        >
+          <CustomizeIcon color={tintColor} size={16} />
+          <Text className="text-xs font-bold" style={{ color: isDark ? '#FAFAFA' : '#111827' }}>
+            Customize
+          </Text>
+        </Pressable>
 
         <View className="items-center px-6 pt-3">
           <StaggeredTopLine

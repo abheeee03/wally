@@ -85,6 +85,12 @@ function AppTabs() {
         }}
       />
       <Tabs.Screen
+        name="customize"
+        options={{
+          title: 'Customize',
+        }}
+      />
+      <Tabs.Screen
         name="settings"
         options={{
           title: 'Settings',

@@ -5,6 +5,8 @@
     { "source": "/wallet-summary", "destination": "/api/wallet-summary" },
     { "source": "/market-pulse", "destination": "/api/market-pulse" },
     { "source": "/news", "destination": "/api/news" },
-    { "source": "/token-audit", "destination": "/api/token-audit" }
+    { "source": "/token-audit", "destination": "/api/token-audit" },
+    { "source": "/siws/nonce", "destination": "/api/siws" },
+    { "source": "/siws/verify", "destination": "/api/siws" }
   ]
 }

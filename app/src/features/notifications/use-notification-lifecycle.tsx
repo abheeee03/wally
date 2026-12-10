@@ -93,12 +93,26 @@ export function NotificationLifecycleBridge() {
       }
     }
 
+    let coldStartTimer: ReturnType<typeof setTimeout> | null = null
+    let cancelled = false
+
     void Notifications.getLastNotificationResponseAsync()
-      .then(handleResponse)
+      .then((response) => {
+        if (!response || cancelled) return
+        coldStartTimer = setTimeout(() => {
+          if (!cancelled) {
+            handleResponse(response)
+          }
+        }, 150)
+      })
       .catch(() => {})
 
     const sub = Notifications.addNotificationResponseReceivedListener(handleResponse)
     return () => {
+      cancelled = true
+      if (coldStartTimer) {
+        clearTimeout(coldStartTimer)
+      }
       sub.remove()
     }
   }, [router])

@@ -13,6 +13,7 @@ import Animated, {
 
 import { useCSSVariable, useUniwind } from 'uniwind'
 
+import { CustomizeIcon, CustomizeIconActive } from '@/components/icons/customize'
 import { HomeIcon, HomeIconActive, type TabIconProps } from '@/components/icons/home'
 import { InsightsIcon, InsightsIconActive } from '@/components/icons/insights'
 import { SettingsIcon, SettingsIconActive } from '@/components/icons/settings'
@@ -24,6 +25,7 @@ interface TabIconPair {
 
 const TAB_ICONS: Record<string, TabIconPair> = {
   '(wallet)': { active: HomeIconActive, inactive: HomeIcon },
+  customize: { active: CustomizeIconActive, inactive: CustomizeIcon },
   insights: { active: InsightsIconActive, inactive: InsightsIcon },
   settings: { active: SettingsIconActive, inactive: SettingsIcon },
 }

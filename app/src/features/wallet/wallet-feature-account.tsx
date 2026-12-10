@@ -8,8 +8,10 @@ import { Pressable, View } from 'react-native'
 
 import { LeftArrowWithDoor } from '@/components/icons/other-icons'
 import { useCSSVariable } from 'uniwind'
+import { useStore } from '@nanostores/react'
 import { useGetPrimarySkrDomain } from '@/features/wallet/data-access/use-get-primary-skr-domain'
 import { useHasSeekerGenesisToken } from '@/features/wallet/data-access/use-has-seeker-genesis-token'
+import { $seekerSession } from '@/features/wallet/seeker-verification'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { formatError } from '@/features/wallet/util/format-error'
 import { resetWallyWidget } from '@/features/widget/sync-widget'
@@ -22,7 +24,10 @@ export function WalletFeatureAccount({ account, disconnect }: { account: Account
   const { toast } = useToast()
   const [isDisconnecting, setIsDisconnecting] = useState(false)
   const { data: skrDomain } = useGetPrimarySkrDomain(account.address)
-  const { data: isSeekerVerified } = useHasSeekerGenesisToken(account.address)
+  const { data: hasOnChainSgt } = useHasSeekerGenesisToken(account.address)
+  const seekerSession = useStore($seekerSession)
+  const isArcServerVerified = seekerSession.activeAddress === account.address.toString() && seekerSession.isSeeker
+  const isSeekerVerified = isArcServerVerified || hasOnChainSgt
 
   async function handleDisconnect() {
     if (isDisconnecting) {
@@ -67,7 +72,7 @@ export function WalletFeatureAccount({ account, disconnect }: { account: Account
       </Card.Description>
       {isSeekerVerified ? (
         <Chip className="self-start" color="success" size="sm" variant="soft">
-          Seeker verified
+          {isArcServerVerified ? 'Seeker verified · Arc unlocked' : 'Seeker verified'}
         </Chip>
       ) : null}
     </Card>
