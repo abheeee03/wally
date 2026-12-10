@@ -8,7 +8,8 @@ import { Chip } from 'heroui-native/chip'
 import { Pressable, Text, View } from 'react-native'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { ArrowUpRight, Refresh } from '@/components/icons/other-icons'
+import { useCSSVariable } from 'uniwind'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { useGetTransactionSignatures } from '@/features/wallet/data-access/use-get-transaction-signatures'
 import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-button'
@@ -110,7 +111,7 @@ export function WalletFeatureActivity() {
 
 function WalletFeatureActivityList({ account }: { account: Account }) {
   const { cluster } = useAppCluster()
-  const { tintColor } = useTheme()
+  const tintColor = useCSSVariable('--accent') as string
   const activity = useGetTransactionSignatures(account.address)
   const transactions = activity.data
   const groups = groupTransactionsByDate(transactions ?? [])
@@ -135,7 +136,7 @@ function WalletFeatureActivityList({ account }: { account: Account }) {
                 variant="ghost"
                 onPress={() => void activity.refetch()}
               >
-                <Ionicons color={tintColor} name={activity.isFetching ? 'sync-outline' : 'refresh-outline'} size={20} />
+                <Refresh color={tintColor} size={20} />
               </Button>
             </View>
             <Card.Description className="leading-relaxed">
@@ -193,7 +194,7 @@ function WalletFeatureActivityList({ account }: { account: Account }) {
                                 {ellipsify(transaction.signature)}
                               </Text>
                             </Pressable>
-                            <Ionicons color={tintColor} name="open-outline" size={16} />
+                            <ArrowUpRight color={tintColor} size={16} />
                           </View>
                           <Chip color={transactionStatus.color} size="sm" variant="soft">
                             {transactionStatus.label}

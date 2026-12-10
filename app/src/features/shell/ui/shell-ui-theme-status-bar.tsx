@@ -1,9 +1,8 @@
 import { StatusBar } from 'expo-status-bar'
-
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { useUniwind } from 'uniwind'
 
 export function ShellUiThemeStatusBar() {
-  const { isLight } = useTheme()
+  const { theme } = useUniwind()
 
-  return <StatusBar animated style={isLight ? 'dark' : 'light'} />
+  return <StatusBar animated style={theme === 'light' ? 'dark' : 'light'} />
 }

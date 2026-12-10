@@ -18,7 +18,7 @@ import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { chunkRentAccounts, executeReclaimRentTransactions } from '@/features/rent/build-close-tx'
 import { executeDailyCheckInTransaction } from '@/features/rent/checkin-tx'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { useCSSVariable } from 'uniwind'
 import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-button'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { formatError } from '@/features/wallet/util/format-error'
@@ -27,7 +27,7 @@ export default function ReclaimScreen() {
   const queryClient = useQueryClient()
   const { account, connect, getTransactionSigner } = useMobileWallet()
   const { client } = useAppCluster()
-  const { tintColor } = useTheme()
+  const tintColor = useCSSVariable('--accent') as string
   const { toast } = useToast()
 
   const isDemoEnabled = useStore($demoWalletEnabled)

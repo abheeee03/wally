@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react'
 import { View } from 'react-native'
 
 import type { DialogueChipKind } from '@/features/caretaker/types'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { useCSSVariable } from 'uniwind'
 
 type IoniconName = ComponentProps<typeof Ionicons>['name']
 
@@ -21,7 +21,7 @@ export function DialogueChips({
   activeChip: DialogueChipKind | null
   onSelect: (chip: DialogueChipKind) => void
 }) {
-  const { tintColor } = useTheme()
+  const tintColor = useCSSVariable('--accent') as string
 
   return (
     <View className="flex-row flex-wrap gap-2">

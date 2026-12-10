@@ -3,6 +3,9 @@ import { Button } from 'heroui-native/button'
 import { Chip } from 'heroui-native/chip'
 import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 
+import { ArrowUpRight, Refresh } from '@/components/icons/other-icons'
+import { useCSSVariable } from 'uniwind'
+
 import type { CryptoNewsItem } from '@/services/proxy-client'
 
 function formatRelativeTime(iso: string): string {
@@ -35,9 +38,10 @@ export function CryptoNewsSection({
   tintColor: string
   onRefresh: () => void
 }) {
+  const [backgroundColor, borderColor] = useCSSVariable(['--surface', '--border']) as [string, string]
   const cardSurface = {
-    backgroundColor: isDark ? '#141418' : '#FFFFFF',
-    borderColor: isDark ? '#27272A' : '#E6EEF6',
+    backgroundColor,
+    borderColor,
   }
 
   return (
@@ -57,7 +61,7 @@ export function CryptoNewsSection({
           onPress={onRefresh}
           style={[styles.refreshPill, cardSurface]}
         >
-          <Ionicons color={tintColor} name={isFetching ? 'sync-outline' : 'refresh-outline'} size={18} />
+          <Refresh color={tintColor} size={18} />
         </Pressable>
       </View>
 
@@ -126,7 +130,7 @@ export function CryptoNewsSection({
                 </View>
               </View>
 
-              <Ionicons color={isDark ? '#71717A' : '#94A3B8'} name="open-outline" size={16} />
+              <ArrowUpRight color={isDark ? '#71717A' : '#94A3B8'} size={16} />
             </Pressable>
           ))}
         </View>

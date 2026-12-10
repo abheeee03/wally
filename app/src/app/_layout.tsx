@@ -10,13 +10,13 @@ import {
   Manrope_800ExtraBold,
   useFonts,
 } from '@expo-google-fonts/manrope'
-import Ionicons from '@expo/vector-icons/Ionicons'
 import * as SplashScreen from 'expo-splash-screen'
 import { Tabs } from 'expo-router/js-tabs'
 import { useEffect } from 'react'
+import { useCSSVariable } from 'uniwind'
 import { AppProviders } from '@/features/core/data-access/app-providers'
 import '@/features/notifications/background-monitor'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { AnimatedTabBar } from '@/features/shell/ui/animated-tab-bar'
 
 void SplashScreen.preventAutoHideAsync()
 
@@ -49,38 +49,26 @@ export default function Layout() {
 }
 
 function AppTabs() {
-  const { backgroundColor, isDark, mutedColor, tintColor } = useTheme()
+  const backgroundColor = useCSSVariable('--background') as string
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor },
-        tabBarActiveTintColor: tintColor,
         tabBarHideOnKeyboard: true,
-        tabBarInactiveTintColor: mutedColor,
-        tabBarLabelStyle: { fontFamily: 'Manrope_500Medium' },
-        tabBarStyle: {
-          backgroundColor,
-          borderTopColor: isDark ? '#1F2937' : '#E5E7EB',
-        },
       }}
+      tabBar={(props) => <AnimatedTabBar {...props} />}
     >
       <Tabs.Screen
         name="(wallet)"
         options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'home' : 'home-outline'} size={size} />
-          ),
           title: 'Home',
         }}
       />
       <Tabs.Screen
         name="insights"
         options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'bar-chart' : 'bar-chart-outline'} size={size} />
-          ),
           title: 'Insights',
         }}
       />
@@ -99,9 +87,6 @@ function AppTabs() {
       <Tabs.Screen
         name="settings"
         options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'settings' : 'settings-outline'} size={size} />
-          ),
           title: 'Settings',
         }}
       />

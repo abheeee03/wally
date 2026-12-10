@@ -2,6 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { Chip } from 'heroui-native/chip'
 import { StyleSheet, Text, View } from 'react-native'
 
+import { useCSSVariable } from 'uniwind'
+
 import type { TradeCoachReport } from '@/features/caretaker/insights-engine'
 
 export function InsightsTradeCoachCard({
@@ -15,9 +17,10 @@ export function InsightsTradeCoachCard({
   isLoading: boolean
   isDark: boolean
 }) {
+  const [backgroundColor, borderColor] = useCSSVariable(['--surface', '--border']) as [string, string]
   const cardSurface = {
-    backgroundColor: isDark ? '#141418' : '#FFFFFF',
-    borderColor: isDark ? '#27272A' : '#E6EEF6',
+    backgroundColor,
+    borderColor,
   }
 
   const calloutColors =

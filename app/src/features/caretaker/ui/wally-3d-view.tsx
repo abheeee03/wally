@@ -14,7 +14,7 @@ import {
   shouldShowTears,
   type WallyAnimationName,
 } from '@/features/caretaker/wally-animation'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { useCSSVariable, useUniwind } from 'uniwind'
 
 export type FaceFeatureOverride = 'auto' | 'show' | 'hide'
 
@@ -53,7 +53,9 @@ export function Wally3DView({
   cameraZ?: number
   onPressWally?: () => void
 }) {
-  const { isDark, tintColor } = useTheme()
+  const { theme } = useUniwind()
+  const isDark = theme === 'dark'
+  const tintColor = useCSSVariable('--accent') as string
   const [isModelReady, setIsModelReady] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [activeClipLabel, setActiveClipLabel] = useState<string>(animationName)

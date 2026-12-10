@@ -8,7 +8,7 @@ import { Chip } from 'heroui-native/chip'
 import { Pressable, Switch, Text, View } from 'react-native'
 
 import { $demoWalletEnabled, DEMO_TRENCH_WALLET_ADDRESS, setDemoWalletEnabled } from '@/features/caretaker/demo-wallet'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { useCSSVariable } from 'uniwind'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { ShellUiThemeSwitcher } from '@/features/shell/ui/shell-ui-theme-switcher'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
@@ -20,7 +20,7 @@ import packageJson from '../../../package.json'
 
 export function SettingsFeatureEntry() {
   const wallet = useMobileWallet()
-  const { tintColor } = useTheme()
+  const tintColor = useCSSVariable('--accent') as string
   const isDemoEnabled = useStore($demoWalletEnabled)
   const appName = Constants.expoConfig?.name ?? 'Wally'
   const appVersion = packageJson.version

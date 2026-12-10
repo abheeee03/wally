@@ -6,7 +6,8 @@ import { useToast } from 'heroui-native/toast'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { LeftArrowWithDoor } from '@/components/icons/other-icons'
+import { useCSSVariable } from 'uniwind'
 import { useGetPrimarySkrDomain } from '@/features/wallet/data-access/use-get-primary-skr-domain'
 import { useHasSeekerGenesisToken } from '@/features/wallet/data-access/use-has-seeker-genesis-token'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
@@ -17,7 +18,7 @@ const WALLET_DISCONNECT_TOAST_ID = 'wallet-disconnect-error'
 
 export function WalletFeatureAccount({ account, disconnect }: { account: Account; disconnect: () => Promise<void> }) {
   const label = account.label ?? 'Mobile wallet'
-  const { tintColor } = useTheme()
+  const tintColor = useCSSVariable('--accent') as string
   const { toast } = useToast()
   const [isDisconnecting, setIsDisconnecting] = useState(false)
   const { data: skrDomain } = useGetPrimarySkrDomain(account.address)
@@ -58,7 +59,7 @@ export function WalletFeatureAccount({ account, disconnect }: { account: Account
           disabled={isDisconnecting}
           onPress={() => void handleDisconnect()}
         >
-          <Ionicons color={tintColor} name="power" size={18} />
+          <LeftArrowWithDoor color={tintColor} size={18} />
         </Pressable>
       </View>
       <Card.Description className="leading-relaxed">

@@ -4,7 +4,7 @@ import { Card } from 'heroui-native/card'
 import type { ComponentProps } from 'react'
 import { Pressable, View } from 'react-native'
 
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { useCSSVariable } from 'uniwind'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 
 type ToolIcon = ComponentProps<typeof Ionicons>['name']
@@ -29,7 +29,7 @@ const toolItems = [
 ] as const satisfies readonly ToolItem[]
 
 export function ToolsFeatureEntry() {
-  const { tintColor } = useTheme()
+  const tintColor = useCSSVariable('--accent') as string
 
   return (
     <ShellUiPage>

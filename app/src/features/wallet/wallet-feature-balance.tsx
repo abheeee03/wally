@@ -1,10 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
+import { DollarIcon, Refresh } from '@/components/icons/other-icons'
 import type { Lamports } from '@solana/kit'
 import { Account } from '@wallet-ui/react-native-kit'
 import { Card } from 'heroui-native/card'
 import { Pressable, Text, View } from 'react-native'
 
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { useCSSVariable } from 'uniwind'
 import { useGetBalance } from '@/features/wallet/data-access/use-get-balance'
 import { formatError } from './util/format-error'
 import { WalletUiStatusAlert } from './ui/wallet-ui-status-alert'
@@ -24,7 +24,7 @@ function formatLamports(lamports: Lamports) {
 
 export function WalletFeatureBalance({ account }: { account: Account }) {
   const balance = useGetBalance(account.address)
-  const { tintColor } = useTheme()
+  const tintColor = useCSSVariable('--accent') as string
   const value = balance.data?.value
   const balanceText = value !== undefined ? formatLamports(value) : balance.isError ? 'Unable to load' : 'Loading...'
   // A failed refetch keeps the last value, so say so rather than passing it off as current.
@@ -35,14 +35,14 @@ export function WalletFeatureBalance({ account }: { account: Account }) {
       <Card.Body className="gap-3">
         <View className="gap-1">
           <View className="flex-row items-center gap-2">
-            <Ionicons color={tintColor} name="cash-outline" size={22} />
+            <DollarIcon color={tintColor} size={22} />
             <Card.Title className="flex-1 text-xl font-bold">Balance</Card.Title>
             <Pressable
               accessibilityLabel="Refresh balance"
               disabled={balance.isFetching}
               onPress={() => void balance.refetch()}
             >
-              <Ionicons color={tintColor} name={balance.isFetching ? 'sync-outline' : 'refresh-outline'} size={20} />
+              <Refresh color={tintColor} size={20} />
             </Pressable>
           </View>
         </View>

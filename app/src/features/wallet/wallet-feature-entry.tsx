@@ -12,7 +12,7 @@ import { CompanionDashboard } from '@/features/caretaker/ui/companion-dashboard'
 import { Wally3DView } from '@/features/caretaker/ui/wally-3d-view'
 import { SkyGradientBackdrop, StaggeredTopLine } from '@/features/caretaker/ui/wally-hero-backdrop'
 import { pickReactionAnimation, type WallyAnimationName } from '@/features/caretaker/wally-animation'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { useCSSVariable, useUniwind } from 'uniwind'
 import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-button'
 import { resetWallyWidget } from '@/features/widget/sync-widget'
 
@@ -20,7 +20,13 @@ export function WalletFeatureEntry() {
   const wallet = useMobileWallet()
   const isDemoEnabled = useStore($demoWalletEnabled)
   const insets = useSafeAreaInsets()
-  const { isDark } = useTheme()
+  const { theme } = useUniwind()
+  const isDark = theme === 'dark'
+  const [pageBgColor, primaryColor, borderColor] = useCSSVariable(['--background', '--surface', '--border']) as [
+    string,
+    string,
+    string,
+  ]
   const { playTapSound } = useWallyAudio()
 
   const [tapState, setTapState] = useState<{
@@ -48,7 +54,7 @@ export function WalletFeatureEntry() {
     playTapSound()
   }
 
-  const pageBgColor = isDark ? '#09090B' : '#F4F8FC'
+  // pageBgColor comes from useCSSVariable('--background') above
 
   return (
     <ScrollView
@@ -103,8 +109,8 @@ export function WalletFeatureEntry() {
             style={[
               styles.card,
               {
-                backgroundColor: isDark ? '#141418' : '#FFFFFF',
-                borderColor: isDark ? '#27272A' : '#E6EEF6',
+                backgroundColor: primaryColor,
+                borderColor,
               },
             ]}
           >

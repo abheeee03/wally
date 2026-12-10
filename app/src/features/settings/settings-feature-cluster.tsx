@@ -8,12 +8,12 @@ import { Text, View } from 'react-native'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { AppClusterSwitcher } from '@/features/core/ui/app-cluster-switcher'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { useCSSVariable } from 'uniwind'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 
 export function SettingsFeatureCluster() {
   const { cluster, clusters, resetClusters, updateClusterUrl } = useAppCluster()
-  const { tintColor } = useTheme()
+  const tintColor = useCSSVariable('--accent') as string
   const [selectedClusterId, setSelectedClusterId] = useState<SolanaClusterId>(cluster.id)
   const selectedCluster = clusters.find((item) => item.id === selectedClusterId) ?? clusters[0]
   const [draftUrls, setDraftUrls] = useState<Record<string, string>>({})

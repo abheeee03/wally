@@ -38,7 +38,8 @@ import { TokenAuditModal } from '@/features/caretaker/ui/token-audit-modal'
 import { Wally3DView } from '@/features/caretaker/ui/wally-3d-view'
 import { SkyGradientBackdrop, StaggeredTopLine } from '@/features/caretaker/ui/wally-hero-backdrop'
 import { pickReactionAnimation, type WallyAnimationName } from '@/features/caretaker/wally-animation'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { ArrowUpRight, Refresh } from '@/components/icons/other-icons'
+import { useCSSVariable, useUniwind } from 'uniwind'
 
 export default function BriefMeScreen() {
   const router = useRouter()
@@ -46,7 +47,14 @@ export default function BriefMeScreen() {
   const { account } = useMobileWallet()
   const isDemoEnabled = useStore($demoWalletEnabled)
   const briefIndex = useStore($briefIndex)
-  const { isDark, tintColor } = useTheme()
+  const { theme } = useUniwind()
+  const isDark = theme === 'dark'
+  const [pageBgColor, primaryColor, borderColor, tintColor] = useCSSVariable([
+    '--background',
+    '--surface',
+    '--border',
+    '--accent',
+  ]) as [string, string, string, string]
   const { playChirpSound, playTapSound } = useWallyAudio()
 
   const connectedAddress = account ? String(account.address) : null
@@ -208,8 +216,7 @@ export default function BriefMeScreen() {
   const isScanning = scanPhase === 'scanning'
   const activeMood = isScanning ? 'alert' : activeReadout.wallyMood
   const activeBaseAnim: WallyAnimationName = isScanning ? 'Walk' : activeReadout.wallyAnimation
-  const pageBgColor = isDark ? '#09090B' : '#F4F8FC'
-  const auraColor = isScanning ? '#F59E0B' : activeReadout.mode === 'roast' ? '#EF4444' : '#0EA5E9'
+  const auraColor = isScanning ? '#F59E0B' : activeReadout.mode === 'roast' ? '#EF4444' : tintColor
 
   const chipColor = isScanning ? 'warning' : activeReadout.mode === 'roast' ? 'danger' : 'accent'
 
@@ -323,8 +330,8 @@ export default function BriefMeScreen() {
                   style={[
                     styles.statCard,
                     {
-                      backgroundColor: isDark ? '#141418' : '#FFFFFF',
-                      borderColor: isDark ? '#27272A' : '#E6EEF6',
+                      backgroundColor: primaryColor,
+                      borderColor,
                     },
                   ]}
                 >
@@ -352,7 +359,7 @@ export default function BriefMeScreen() {
 
             <Button className="flex-1" isDisabled={isScanning} onPress={handleRescan} size="md" variant="outline">
               <View className="flex-row items-center gap-1.5">
-                <Ionicons color={tintColor} name="refresh-outline" size={16} />
+                <Refresh color={tintColor} size={16} />
                 <Button.Label>Re-scan Live</Button.Label>
               </View>
             </Button>
@@ -384,7 +391,7 @@ export default function BriefMeScreen() {
               variant="secondary"
             >
               <View className="flex-row items-center gap-1.5">
-                <Ionicons color={tintColor} name="open-outline" size={16} />
+                <ArrowUpRight color={tintColor} size={16} />
                 <Button.Label>Read Full Article</Button.Label>
               </View>
             </Button>
@@ -398,8 +405,8 @@ export default function BriefMeScreen() {
               router.push('/insights')
             }}
             style={{
-              backgroundColor: isDark ? '#141418' : '#FFFFFF',
-              borderColor: isDark ? '#27272A' : '#E6EEF6',
+              backgroundColor: primaryColor,
+              borderColor,
             }}
           >
             <View className="flex-row items-center gap-1.5">

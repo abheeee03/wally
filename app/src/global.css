@@ -8,6 +8,80 @@
   --font-sans: 'Manrope_400Regular';
 }
 
+@theme inline static {
+  --color-accent-secondary: var(--accent-secondary);
+  --color-accent-secondary-foreground: var(--accent-secondary-foreground);
+  --color-primary-surface: var(--primary-surface);
+}
+
+@layer theme {
+  :root {
+    @variant light {
+      --background: #ececec;
+      --foreground: #111827;
+
+      --primary-surface: #ffffff;
+      --surface: #ffffff;
+      --surface-foreground: #111827;
+      --surface-secondary: #f5f5f5;
+      --surface-secondary-foreground: #111827;
+      --surface-tertiary: #e2e2e2;
+      --surface-tertiary-foreground: #111827;
+
+      --overlay: #ffffff;
+      --overlay-foreground: #111827;
+      --field-background: #ffffff;
+      --field-foreground: #111827;
+      --segment: #ffffff;
+      --segment-foreground: #111827;
+
+      --muted: #6b7280;
+      --border: #dcdcdc;
+      --separator: #d4d4d4;
+      --default: #e2e2e2;
+      --default-foreground: #111827;
+
+      --accent: #02a9ef;
+      --accent-foreground: #ffffff;
+      --accent-secondary: #c5f130;
+      --accent-secondary-foreground: #ffffff;
+      --focus: #02a9ef;
+    }
+
+    @variant dark {
+      --background: #0f0f0f;
+      --foreground: #fafafa;
+
+      --primary-surface: #232325;
+      --surface: #232325;
+      --surface-foreground: #fafafa;
+      --surface-secondary: #2c2c2f;
+      --surface-secondary-foreground: #fafafa;
+      --surface-tertiary: #36363a;
+      --surface-tertiary-foreground: #fafafa;
+
+      --overlay: #232325;
+      --overlay-foreground: #fafafa;
+      --field-background: #232325;
+      --field-foreground: #fafafa;
+      --segment: #232325;
+      --segment-foreground: #fafafa;
+
+      --muted: #a3a3a3;
+      --border: #323236;
+      --separator: #3c3c40;
+      --default: #2e2e32;
+      --default-foreground: #fafafa;
+
+      --accent: #02a9ef;
+      --accent-foreground: #ffffff;
+      --accent-secondary: #c5f130;
+      --accent-secondary-foreground: #ffffff;
+      --focus: #02a9ef;
+    }
+  }
+}
+
 @utility font-extralight {
   font-family: 'Manrope_200ExtraLight';
   font-weight: normal;

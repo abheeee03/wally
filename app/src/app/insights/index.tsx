@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { useStore } from '@nanostores/react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Chip } from 'heroui-native/chip'
@@ -22,13 +21,21 @@ import { InsightsBagsSection } from '@/features/caretaker/ui/insights-bags-secti
 import { InsightsRadarSection } from '@/features/caretaker/ui/insights-radar-section'
 import { InsightsTradeCoachCard } from '@/features/caretaker/ui/insights-trade-coach-card'
 import { TokenAuditModal } from '@/features/caretaker/ui/token-audit-modal'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { Refresh } from '@/components/icons/other-icons'
+import { useCSSVariable, useUniwind } from 'uniwind'
 
 export default function InsightsScreen() {
   const insets = useSafeAreaInsets()
   const { account } = useMobileWallet()
   const isDemoEnabled = useStore($demoWalletEnabled)
-  const { isDark, tintColor } = useTheme()
+  const { theme } = useUniwind()
+  const isDark = theme === 'dark'
+  const [pageBgColor, primaryColor, borderColor, tintColor] = useCSSVariable([
+    '--background',
+    '--surface',
+    '--border',
+    '--accent',
+  ]) as [string, string, string, string]
 
   const connectedAddress = account ? String(account.address) : null
   const readAddress = connectedAddress ?? (isDemoEnabled ? DEMO_TRENCH_WALLET_ADDRESS : null)
@@ -92,10 +99,9 @@ export default function InsightsScreen() {
   }
 
   const fearAndGreed = marketPulseQuery.data?.fearAndGreed ?? null
-  const pageBgColor = isDark ? '#09090B' : '#F4F8FC'
   const cardSurface = {
-    backgroundColor: isDark ? '#141418' : '#FFFFFF',
-    borderColor: isDark ? '#27272A' : '#E6EEF6',
+    backgroundColor: primaryColor,
+    borderColor,
   }
 
   return (
@@ -139,7 +145,7 @@ export default function InsightsScreen() {
             onPress={handleRefreshAll}
             style={[styles.refreshBtn, cardSurface]}
           >
-            <Ionicons color={tintColor} name={isRefreshing ? 'sync-outline' : 'refresh-outline'} size={18} />
+            <Refresh color={tintColor} size={18} />
           </Pressable>
         </View>
       </View>

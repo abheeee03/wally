@@ -12,6 +12,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 
+import { useCSSVariable } from 'uniwind'
+
 import type { BriefSignalSummary } from '@/features/caretaker/brief-me'
 
 type IoniconName = ComponentProps<typeof Ionicons>['name']
@@ -123,8 +125,9 @@ function StaggeredActionButton({
     transform: [{ translateY: translateY.value }, { scale: scale.value }],
   }))
 
-  const bgColor = isPrimary ? (isDark ? '#161C2C' : '#FFFFFF') : isDark ? '#131317' : '#F8FAFC'
-  const borderColor = isPrimary ? (isDark ? `${accentColor}66` : `${accentColor}55`) : isDark ? '#27272A' : '#E2E8F0'
+  const [primaryColor, defaultBorderColor] = useCSSVariable(['--surface', '--border']) as [string, string]
+  const bgColor = primaryColor
+  const borderColor = isPrimary ? (isDark ? `${accentColor}66` : `${accentColor}55`) : defaultBorderColor
 
   return (
     <Animated.View className="flex-1" style={animatedStyle}>
@@ -253,8 +256,9 @@ export function QuickActionTray({
     overflow: 'hidden',
   }))
 
-  const briefAccent = briefSignal.hasRisk ? '#F59E0B' : '#0EA5E9'
-  const pulseColor = briefSignal.hasRisk ? '#EF4444' : '#0EA5E9'
+  const accentColor = useCSSVariable('--accent') as string
+  const briefAccent = briefSignal.hasRisk ? '#F59E0B' : accentColor
+  const pulseColor = briefSignal.hasRisk ? '#EF4444' : accentColor
 
   return (
     <Animated.View pointerEvents={visible ? 'auto' : 'none'} style={trayAnimatedStyle}>

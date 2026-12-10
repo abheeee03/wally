@@ -11,16 +11,18 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
+import { useCSSVariable } from 'uniwind'
 
 export function SkyGradientBackdrop({ isDark }: { isDark: boolean }) {
+  const backgroundColor = useCSSVariable('--background') as string
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Svg height="100%" width="100%">
         <Defs>
           <LinearGradient id="wallySkyGradient" x1="0%" x2="85%" y1="0%" y2="100%">
-            <Stop offset="0%" stopColor={isDark ? '#0F2942' : '#7BC4FA'} stopOpacity="1" />
-            <Stop offset="48%" stopColor={isDark ? '#111827' : '#C8EAFA'} stopOpacity="1" />
-            <Stop offset="100%" stopColor={isDark ? '#09090B' : '#F4F8FC'} stopOpacity="1" />
+            <Stop offset="0%" stopColor={isDark ? '#0C2D3D' : '#8CD8FA'} stopOpacity="1" />
+            <Stop offset="48%" stopColor={isDark ? '#111920' : '#D0EEFB'} stopOpacity="1" />
+            <Stop offset="100%" stopColor={backgroundColor} stopOpacity="1" />
           </LinearGradient>
         </Defs>
         <Rect fill="url(#wallySkyGradient)" height="100%" width="100%" />

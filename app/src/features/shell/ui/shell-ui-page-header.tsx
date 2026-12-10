@@ -1,6 +1,27 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import type { ComponentProps, ReactNode } from 'react'
 import { Text, View } from 'react-native'
+import { useCSSVariable } from 'uniwind'
+
+export function useNavigationHeaderOptions() {
+  const [backgroundColor, foregroundColor, tintColor] = useCSSVariable([
+    '--background',
+    '--foreground',
+    '--accent',
+  ]) as [string, string, string]
+
+  return {
+    foregroundColor,
+    navigationHeaderOptions: {
+      headerShadowVisible: false as const,
+      headerStyle: { backgroundColor },
+      headerTitleAlign: 'left' as const,
+      headerTintColor: tintColor,
+      headerTitleStyle: { color: foregroundColor, fontFamily: 'Manrope_600SemiBold' },
+    },
+    tintColor,
+  }
+}
 
 export function ShellUiPageHeader({
   description = null,

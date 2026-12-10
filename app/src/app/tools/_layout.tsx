@@ -1,10 +1,9 @@
 import { Stack } from 'expo-router/stack'
 
-import { useTheme } from '@/features/shell/data-access/use-theme'
-import { ShellUiHeaderTitle } from '@/features/shell/ui/shell-ui-page-header'
+import { ShellUiHeaderTitle, useNavigationHeaderOptions } from '@/features/shell/ui/shell-ui-page-header'
 
 export default function ToolsLayout() {
-  const { foregroundColor, navigationHeaderOptions, tintColor } = useTheme()
+  const { foregroundColor, navigationHeaderOptions, tintColor } = useNavigationHeaderOptions()
 
   return (
     <Stack

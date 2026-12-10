@@ -6,7 +6,8 @@ import type { ComponentProps } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 
 import type { CaretakerMoodResult, WallyMood } from '@/features/caretaker/types'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { BellIconAlerted, Refresh } from '@/components/icons/other-icons'
+import { useCSSVariable } from 'uniwind'
 
 type IoniconName = ComponentProps<typeof Ionicons>['name']
 
@@ -70,7 +71,7 @@ export function CaretakerMoodCard({
   onPressCta?: () => void
   onRefresh?: () => void
 }) {
-  const { tintColor } = useTheme()
+  const tintColor = useCSSVariable('--accent') as string
   const meta = MOOD_META[moodResult.mood]
   const headline = overrideReply?.headline ?? moodResult.headline
   const message = overrideReply?.message ?? moodResult.message
@@ -79,7 +80,11 @@ export function CaretakerMoodCard({
     <Card className="gap-4 p-5">
       <View className="flex-row items-center justify-between gap-2">
         <View className="flex-row items-center gap-2">
-          <Ionicons color={meta.iconColor} name={meta.icon} size={22} />
+          {meta.icon === 'notifications-outline' ? (
+            <BellIconAlerted color={meta.iconColor} size={22} />
+          ) : (
+            <Ionicons color={meta.iconColor} name={meta.icon} size={22} />
+          )}
           <Chip color={meta.color} size="sm" variant="soft">
             {`Wally · ${meta.label}`}
           </Chip>
@@ -99,7 +104,7 @@ export function CaretakerMoodCard({
               {isLoading ? (
                 <ActivityIndicator color={tintColor} size="small" />
               ) : (
-                <Ionicons color={tintColor} name="refresh-outline" size={18} />
+                <Refresh color={tintColor} size={18} />
               )}
             </Pressable>
           ) : null}

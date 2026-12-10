@@ -1,4 +1,4 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
+import { BellIconAlerted, BellIconCrossed } from '@/components/icons/other-icons'
 import { useStore } from '@nanostores/react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Button } from 'heroui-native/button'
@@ -22,10 +22,10 @@ import {
   runGuardScan,
 } from '@/features/notifications/background-monitor'
 import { scheduleTestAlertNotification, syncDailyCheckInSchedule } from '@/features/notifications/notification-service'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { useCSSVariable } from 'uniwind'
 
 export function CaretakerAlertsCard() {
-  const { tintColor } = useTheme()
+  const tintColor = useCSSVariable('--accent') as string
   const { toast } = useToast()
   const { account } = useMobileWallet()
   const { cluster } = useAppCluster()
@@ -115,7 +115,11 @@ export function CaretakerAlertsCard() {
     <Card className="gap-4 p-5">
       <View className="flex-row items-center justify-between gap-2">
         <View className="flex-1 flex-row items-center gap-2">
-          <Ionicons color={tintColor} name="notifications-outline" size={22} />
+          {prefs.backgroundGuardEnabled ? (
+            <BellIconAlerted color={tintColor} size={22} />
+          ) : (
+            <BellIconCrossed color={tintColor} size={22} />
+          )}
           <Card.Title className="flex-1 text-lg font-bold">Caretaker Alerts</Card.Title>
         </View>
         <Chip color={prefs.backgroundGuardEnabled ? 'success' : 'default'} size="sm" variant="soft">

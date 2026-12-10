@@ -4,7 +4,7 @@ import { Link } from 'expo-router'
 import { Button } from 'heroui-native/button'
 import { View } from 'react-native'
 
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { useCSSVariable } from 'uniwind'
 import { WalletFeatureAccount } from '@/features/wallet/wallet-feature-account'
 import { WalletFeatureBalance } from '@/features/wallet/wallet-feature-balance'
 
@@ -15,7 +15,7 @@ export function WalletFeatureConnected({
   account: Account
   wallet: ReturnType<typeof useMobileWallet>
 }) {
-  const { tintColor } = useTheme()
+  const tintColor = useCSSVariable('--accent') as string
 
   return (
     <View className="gap-6">

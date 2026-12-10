@@ -14,7 +14,7 @@ import { classifyHoldingTier, evaluateWalletHealth } from '@/features/caretaker/
 import type { HoldingLiquidityTier } from '@/features/caretaker/types'
 import { TokenAuditModal } from '@/features/caretaker/ui/token-audit-modal'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { useCSSVariable } from 'uniwind'
 import type { WalletHolding } from '@/services/proxy-client'
 
 const TIER_META: Record<HoldingLiquidityTier, { label: string; color: 'success' | 'warning' | 'danger' | 'default' }> =
@@ -35,7 +35,7 @@ export default function PortfolioScreen() {
   const { inspectMint, mint } = useLocalSearchParams<{ inspectMint?: string; mint?: string }>()
   const { account } = useMobileWallet()
   const isDemoEnabled = useStore($demoWalletEnabled)
-  const { tintColor } = useTheme()
+  const tintColor = useCSSVariable('--accent') as string
 
   const readAddress = isDemoEnabled ? DEMO_TRENCH_WALLET_ADDRESS : account ? String(account.address) : null
 

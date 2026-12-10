@@ -2,6 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { Button } from 'heroui-native/button'
 import { Chip } from 'heroui-native/chip'
 import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ArrowUpRight } from '@/components/icons/other-icons'
+import { useCSSVariable } from 'uniwind'
 
 import type { BagCoinFilter, BagInsightItem } from '@/features/caretaker/insights-engine'
 import type { CryptoNewsItem } from '@/services/proxy-client'
@@ -44,9 +46,10 @@ export function InsightsBagsSection({
   isDark: boolean
   tintColor: string
 }) {
+  const [backgroundColor, borderColor] = useCSSVariable(['--surface', '--border']) as [string, string]
   const cardSurface = {
-    backgroundColor: isDark ? '#141418' : '#FFFFFF',
-    borderColor: isDark ? '#27272A' : '#E6EEF6',
+    backgroundColor,
+    borderColor,
   }
 
   return (
@@ -217,7 +220,7 @@ export function InsightsBagsSection({
                 </View>
               </View>
 
-              <Ionicons color={isDark ? '#71717A' : '#94A3B8'} name="open-outline" size={16} />
+              <ArrowUpRight color={isDark ? '#71717A' : '#94A3B8'} size={16} />
             </Pressable>
           ))}
         </View>

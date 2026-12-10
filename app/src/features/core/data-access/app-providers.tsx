@@ -3,8 +3,10 @@ import type { AppIdentity } from '@wallet-ui/react-native-kit'
 import { MobileWalletProvider } from '@wallet-ui/react-native-kit'
 import { HeroUINativeProvider } from 'heroui-native/provider'
 import { View } from 'react-native'
+import * as SystemUI from 'expo-system-ui'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
-import type { PropsWithChildren, ReactNode } from 'react'
+import { useEffect, type PropsWithChildren, type ReactNode } from 'react'
+import { useCSSVariable } from 'uniwind'
 
 import { ClusterProvider, useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { createClusterProps } from '@/features/cluster/data-access/create-cluster-props'
@@ -31,6 +33,13 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
 function AppWalletProviders({ children }: PropsWithChildren) {
   const { cluster } = useAppCluster()
+  const backgroundColor = useCSSVariable('--background') as string
+
+  useEffect(() => {
+    if (backgroundColor) {
+      SystemUI.setBackgroundColorAsync(backgroundColor).catch(() => undefined)
+    }
+  }, [backgroundColor])
 
   return (
     <MobileWalletProvider cluster={cluster} identity={identity}>

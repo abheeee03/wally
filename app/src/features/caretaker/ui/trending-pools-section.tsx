@@ -1,6 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
+import { useCSSVariable } from 'uniwind'
+
 import type { TrendingPoolItem } from '@/services/proxy-client'
 
 function formatCompactLiquidity(value: number): string {
@@ -24,11 +26,12 @@ export function TrendingPoolsSection({
   isDark: boolean
   onInspectPoolMint: (mint: string) => void
 }) {
+  const [backgroundColor, borderColor] = useCSSVariable(['--surface', '--border']) as [string, string]
   if (pools.length === 0) return null
 
   const cardSurface = {
-    backgroundColor: isDark ? '#141418' : '#FFFFFF',
-    borderColor: isDark ? '#27272A' : '#E6EEF6',
+    backgroundColor,
+    borderColor,
   }
 
   return (

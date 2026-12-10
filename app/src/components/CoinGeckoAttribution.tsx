@@ -2,12 +2,13 @@ import { Image, Linking, Pressable, Text } from 'react-native'
 
 import CGAPI_LOCKUP_DARK from '@/assets/images/CGAPI-Lockup-Dark-Mode.png'
 import CGAPI_LOCKUP_LIGHT from '@/assets/images/CGAPI-Lockup-Light-Mode.png'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { useUniwind } from 'uniwind'
 
 const COINGECKO_API_ATTRIBUTION_URL = 'https://www.coingecko.com/en/api?utm_source=wally&utm_medium=referral'
 
 export function CoinGeckoAttribution() {
-  const { isDark } = useTheme()
+  const { theme } = useUniwind()
+  const isDark = theme === 'dark'
 
   return (
     <Pressable

@@ -3,6 +3,8 @@ import { Chip } from 'heroui-native/chip'
 import { useMemo, useState } from 'react'
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native'
 
+import { useCSSVariable } from 'uniwind'
+
 import { classifyTrenchMover } from '@/features/caretaker/insights-engine'
 import type { TrendingPoolItem } from '@/services/proxy-client'
 
@@ -37,9 +39,10 @@ export function InsightsRadarSection({
   const [filterMode, setFilterMode] = useState<RadarFilter>('safe')
   const [sortBy, setSortBy] = useState<RadarSort>('momentum')
 
+  const [backgroundColor, borderColor] = useCSSVariable(['--surface', '--border']) as [string, string]
   const cardSurface = {
-    backgroundColor: isDark ? '#141418' : '#FFFFFF',
-    borderColor: isDark ? '#27272A' : '#E6EEF6',
+    backgroundColor,
+    borderColor,
   }
 
   const displayedPools = useMemo(() => {

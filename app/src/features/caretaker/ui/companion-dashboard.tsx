@@ -55,8 +55,9 @@ import {
 } from '@/features/caretaker/wally-animation'
 import { getFearGreedBand, pickWallyLine, WALLY_DIALOGUE } from '@/features/caretaker/wally-dialogue'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
+import { useCSSVariable, useUniwind } from 'uniwind'
+
 import { executeDailyCheckInTransaction } from '@/features/rent/checkin-tx'
-import { useTheme } from '@/features/shell/data-access/use-theme'
 import { useGetPrimarySkrDomain } from '@/features/wallet/data-access/use-get-primary-skr-domain'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { formatError } from '@/features/wallet/util/format-error'
@@ -115,7 +116,7 @@ function OverviewBoxSkeleton({ isDark }: { isDark: boolean }) {
     opacity: pulse.value,
   }))
 
-  const skeletonColor = isDark ? '#27272A' : '#E2E8F0'
+  const skeletonColor = useCSSVariable('--surface-tertiary') as string
 
   return (
     <Animated.View className="mt-2.5 flex-row items-center gap-2" style={shimmerStyle}>
@@ -126,6 +127,7 @@ function OverviewBoxSkeleton({ isDark }: { isDark: boolean }) {
 }
 
 function OverviewMetricBox({ isDark, item }: { isDark: boolean; item: OverviewMetricItem }) {
+  const [primaryColor, borderColor] = useCSSVariable(['--surface', '--border']) as [string, string]
   return (
     <Pressable
       accessibilityRole={item.onPress ? 'button' : 'summary'}
@@ -134,8 +136,8 @@ function OverviewMetricBox({ isDark, item }: { isDark: boolean; item: OverviewMe
       style={[
         styles.overviewBox,
         {
-          backgroundColor: isDark ? '#141418' : '#FFFFFF',
-          borderColor: isDark ? '#27272A' : '#E6EEF6',
+          backgroundColor: primaryColor,
+          borderColor,
           minHeight: 84,
         },
       ]}
@@ -179,7 +181,14 @@ export function CompanionDashboard({
   const queryClient = useQueryClient()
   const { client } = useAppCluster()
   const insets = useSafeAreaInsets()
-  const { isDark, tintColor } = useTheme()
+  const { theme } = useUniwind()
+  const isDark = theme === 'dark'
+  const [pageBgColor, primaryColor, borderColor, tintColor] = useCSSVariable([
+    '--background',
+    '--surface',
+    '--border',
+    '--accent',
+  ]) as [string, string, string, string]
   const { toast } = useToast()
   const { playTapSound, playCelebrateSound, playChirpSound } = useWallyAudio()
 
@@ -793,7 +802,7 @@ export function CompanionDashboard({
             : moodResult.mood
   const targetAnimation: WallyAnimationName = isSleepingPhase ? 'Sleep' : 'Idle'
 
-  const pageBgColor = isDark ? '#09090B' : '#F4F8FC'
+  // pageBgColor comes from useCSSVariable('--background') above
 
   return (
     <ScrollView
@@ -904,8 +913,8 @@ export function CompanionDashboard({
               style={[
                 styles.overviewBox,
                 {
-                  backgroundColor: isDark ? '#141418' : '#FFFFFF',
-                  borderColor: isDark ? '#27272A' : '#E6EEF6',
+                  backgroundColor: primaryColor,
+                  borderColor,
                 },
               ]}
             >

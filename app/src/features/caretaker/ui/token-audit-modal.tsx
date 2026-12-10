@@ -6,7 +6,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'rea
 
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
 import { useTokenAudit } from '@/features/caretaker/data-access/use-wally-data'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { useCSSVariable } from 'uniwind'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 
 function AuditRow({ label, value }: { label: string; value: string }) {
@@ -19,7 +19,7 @@ function AuditRow({ label, value }: { label: string; value: string }) {
 }
 
 export function TokenAuditModal({ mint, onClose }: { mint: string | null; onClose: () => void }) {
-  const { tintColor } = useTheme()
+  const tintColor = useCSSVariable('--accent') as string
   const { data, isLoading, error, refetch } = useTokenAudit(mint)
 
   return (

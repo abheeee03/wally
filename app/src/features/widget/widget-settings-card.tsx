@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Platform, Switch, Text, useWindowDimensions, View } from 'react-native'
 import { requestPinWidget, WidgetPreview } from 'react-native-android-widget'
 
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { useCSSVariable } from 'uniwind'
 import { $widgetRevision, updateWallyWidgetPrefs, WALLY_WIDGET_NAME } from '@/features/widget/sync-widget'
 import {
   DEFAULT_WIDGET_DATA,
@@ -29,7 +29,7 @@ const PREF_ITEMS: { key: keyof WidgetPrefs; label: string; description: string }
 ]
 
 export function WidgetSettingsCard({ refreshKey }: { refreshKey?: string }) {
-  const { tintColor } = useTheme()
+  const tintColor = useCSSVariable('--accent') as string
   const { toast } = useToast()
   const { width: screenWidth } = useWindowDimensions()
   const widgetRevision = useStore($widgetRevision)
