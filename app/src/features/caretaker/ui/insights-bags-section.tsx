@@ -1,25 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { Button } from 'heroui-native/button'
 import { Chip } from 'heroui-native/chip'
-import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Spinner } from 'heroui-native/spinner'
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { AnimatedRelativeTime } from '@/components/animated-number'
 import { ArrowUpRight } from '@/components/icons/other-icons'
 import { useCSSVariable } from 'uniwind'
 
 import type { BagCoinFilter, BagInsightItem } from '@/features/caretaker/insights-engine'
 import type { CryptoNewsItem } from '@/services/proxy-client'
-
-function formatRelativeTime(iso: string): string {
-  const timestamp = Date.parse(iso)
-  if (!Number.isFinite(timestamp)) return 'Recent'
-  const diffSeconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000))
-  if (diffSeconds < 60) return 'Just now'
-  const diffMinutes = Math.floor(diffSeconds / 60)
-  if (diffMinutes < 60) return `${diffMinutes}m ago`
-  const diffHours = Math.floor(diffMinutes / 60)
-  if (diffHours < 24) return `${diffHours}h ago`
-  const diffDays = Math.floor(diffHours / 24)
-  return `${diffDays}d ago`
-}
 
 export function InsightsBagsSection({
   insights,
@@ -155,7 +144,7 @@ export function InsightsBagsSection({
       {/* Filtered articles list */}
       {isNewsLoading ? (
         <View className="flex-row items-center gap-3 p-4" style={[styles.card, cardSurface]}>
-          <ActivityIndicator color={tintColor} size="small" />
+          <Spinner color={tintColor} size="sm" />
           <Text className="font-normal text-sm text-neutral-500 dark:text-neutral-400">
             Loading bag news from CoinGecko...
           </Text>
@@ -214,9 +203,11 @@ export function InsightsBagsSection({
                   <Chip color={article.type === 'guide' ? 'accent' : 'default'} size="sm" variant="soft">
                     <Chip.Label>{article.type === 'guide' ? 'Guide' : article.sourceName}</Chip.Label>
                   </Chip>
-                  <Text className="font-normal text-xs text-neutral-500 dark:text-neutral-400" numberOfLines={1}>
-                    {formatRelativeTime(article.postedAt)}
-                  </Text>
+                  <AnimatedRelativeTime
+                    className="font-normal text-xs text-neutral-500 dark:text-neutral-400"
+                    iso={article.postedAt}
+                    numberOfLines={1}
+                  />
                 </View>
               </View>
 

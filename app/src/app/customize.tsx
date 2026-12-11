@@ -1,18 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useStore } from '@nanostores/react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { Spinner } from 'heroui-native/spinner'
 import { useToast } from 'heroui-native/toast'
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  ActivityIndicator,
-  Image,
-  type ImageSourcePropType,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Image, type ImageSourcePropType, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
   cancelAnimation,
@@ -37,6 +29,7 @@ import bumblebeePopShot from '@/assets/skins/bumblebee-pop.png'
 import cobaltMinimalShot from '@/assets/skins/cobalt-minimal.png'
 import greenyShot from '@/assets/skins/greeny.png'
 import midnightPandaShot from '@/assets/skins/midnight-panda.png'
+import { AnimatedNumber } from '@/components/animated-number'
 import { triggerChipHaptic, triggerTapHaptic, useWallyAudio } from '@/features/caretaker/lib/feedback'
 import {
   CAROUSEL_FLING_PROJECTION_S,
@@ -63,12 +56,16 @@ import {
   type WallySkinId,
   type WallySkinOption,
 } from '@/features/caretaker/wally-appearance'
-import {
-  $seekerSession,
-  verifyWalletSeekerOwnership,
-} from '@/features/wallet/seeker-verification'
+import { $seekerSession, verifyWalletSeekerOwnership } from '@/features/wallet/seeker-verification'
 
-const PREVIEW_LOOP_ANIMATIONS: readonly WallyAnimationName[] = ['Idle', 'Wave', 'Idle', 'Happy', 'Idle', 'Wink']
+const PREVIEW_LOOP_ANIMATIONS: readonly WallyAnimationName[] = [
+  'Wally_Idle',
+  'Wally_Hello',
+  'Wally_Idle',
+  'Mixamo_Excited',
+  'Wally_Idle',
+  'Mixamo_Breakdance_Ready',
+]
 const LOOP_STEP_MS = 3400
 const ARC_LOCKED_TOAST_ID = 'wally-arc-locked-toast'
 
@@ -212,13 +209,10 @@ export default function CustomizeScreen() {
   const isPreviewLocked = !isWallySkinUnlocked(previewSkinId, arcUnlocked)
   const isPreviewEquipped = !isPreviewLocked && previewSkinId === equippedSkinId
   const editorial = SKIN_EDITORIAL_SPECS[previewSkinId]
-  const currentLoopAnimation = PREVIEW_LOOP_ANIMATIONS[loopIndex] ?? 'Idle'
+  const currentLoopAnimation = PREVIEW_LOOP_ANIMATIONS[loopIndex] ?? 'Wally_Idle'
 
   const groundColors = useMemo(
-    () =>
-      WALLY_SKIN_OPTIONS.map((option) =>
-        groundTintForSkin(SKIN_EDITORIAL_SPECS[option.id].auraHex, isDark),
-      ),
+    () => WALLY_SKIN_OPTIONS.map((option) => groundTintForSkin(SKIN_EDITORIAL_SPECS[option.id].auraHex, isDark)),
     [isDark],
   )
 
@@ -226,10 +220,7 @@ export default function CustomizeScreen() {
     const snapped = Math.round(offset.get())
     const frac = offset.get() - snapped
     return {
-      transform: [
-        { translateX: -frac * 34 },
-        { scale: 1 - Math.min(0.08, Math.abs(frac) * 0.08) },
-      ],
+      transform: [{ translateX: -frac * 34 }, { scale: 1 - Math.min(0.08, Math.abs(frac) * 0.08) }],
     }
   })
 
@@ -276,7 +267,7 @@ export default function CustomizeScreen() {
     if (result.isSeeker) {
       playCelebrateSound()
       setWallySkin('arc')
-      triggerReaction('Happy')
+      triggerReaction('Mixamo_Excited')
       toast.show({
         id: ARC_LOCKED_TOAST_ID,
         label: 'Seeker Verified · Arc Unlocked',
@@ -313,14 +304,14 @@ export default function CustomizeScreen() {
 
     if (isPreviewEquipped) {
       triggerChipHaptic()
-      triggerReaction('Wink')
+      triggerReaction('Mixamo_Acknowledging')
       return
     }
 
     triggerTapHaptic()
     playCelebrateSound()
     if (setWallySkin(previewSkinId)) {
-      triggerReaction('Happy')
+      triggerReaction('Mixamo_Excited')
     }
   }
 
@@ -337,9 +328,7 @@ export default function CustomizeScreen() {
   const wordSize = Math.min(72, width * 0.175) * (compact ? 0.88 : 1)
   const stageHeight = compact ? 370 : 420
   const stageTop = Math.max(insets.top + 38, (height - 185 - stageHeight) / 2 + 6)
-  const activeChips: readonly string[] = isPreviewLocked
-    ? ['SEEKER ONLY', 'SGT REQUIRED', 'LOCKED']
-    : editorial.chips
+  const activeChips: readonly string[] = isPreviewLocked ? ['SEEKER ONLY', 'SGT REQUIRED', 'LOCKED'] : editorial.chips
 
   return (
     <View className="flex-1 bg-background" style={{ backgroundColor }}>
@@ -354,10 +343,7 @@ export default function CustomizeScreen() {
 
       <View style={StyleSheet.absoluteFill}>
         {/* Top Header Bar: Eyebrow + Counter (Pokeball layout) */}
-        <View
-          pointerEvents="box-none"
-          style={[styles.header, { paddingTop: Math.max(insets.top, 12) + 8 }]}
-        >
+        <View pointerEvents="box-none" style={[styles.header, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
           <View>
             <Text className="text-[10px] font-extrabold tracking-[2px]" style={{ color: accentColor }}>
               YOUR BOT
@@ -378,7 +364,7 @@ export default function CustomizeScreen() {
                   setWallySkin(DEFAULT_WALLY_SKIN)
                   const defaultIdx = WALLY_SKIN_OPTIONS.findIndex((o) => o.id === DEFAULT_WALLY_SKIN)
                   if (defaultIdx >= 0) selectSlot(defaultIdx)
-                  triggerReaction('Wave')
+                  triggerReaction('Wally_Hello')
                 }}
                 style={{
                   backgroundColor: isDark ? 'rgba(35,35,37,0.82)' : 'rgba(255,255,255,0.82)',
@@ -391,23 +377,18 @@ export default function CustomizeScreen() {
               </Pressable>
             ) : null}
 
-            <Text
+            <AnimatedNumber
               className="text-xs font-extrabold"
+              format={{ minimumIntegerDigits: 2, maximumFractionDigits: 0 }}
               style={[styles.countText, { color: mutedColor }]}
-            >
-              {`${String(previewSlot + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`}
-            </Text>
+              suffix={` / ${String(total).padStart(2, '0')}`}
+              value={previewSlot + 1}
+            />
           </View>
         </View>
 
         {/* Giant 2-Line Editorial Wordmark PRINTED BEHIND the 3D Wally */}
-        <View
-          pointerEvents="none"
-          style={[
-            styles.wordmarkSlot,
-            { top: stageTop + stageHeight * 0.06 },
-          ]}
-        >
+        <View pointerEvents="none" style={[styles.wordmarkSlot, { top: stageTop + stageHeight * 0.06 }]}>
           <SkinWordmark
             foregroundColor={foregroundColor}
             hero={editorial.heroWord}
@@ -445,9 +426,7 @@ export default function CustomizeScreen() {
 
           {isPreviewLocked ? (
             <Pressable
-              accessibilityLabel={
-                connectedAddress ? 'Verify Seeker Genesis Token' : 'Locked for Seeker devices'
-              }
+              accessibilityLabel={connectedAddress ? 'Verify Seeker Genesis Token' : 'Locked for Seeker devices'}
               accessibilityRole="button"
               disabled={isVerifying}
               onPress={() => void handleVerifySeekerAndUnlock()}
@@ -461,7 +440,7 @@ export default function CustomizeScreen() {
               ]}
             >
               {isVerifying ? (
-                <ActivityIndicator color={isDark ? '#A1A1AA' : '#4B5563'} size="small" />
+                <Spinner color={isDark ? '#A1A1AA' : '#4B5563'} size="sm" />
               ) : (
                 <Ionicons color={isDark ? '#A1A1AA' : '#4B5563'} name="lock-closed" size={14} />
               )}
@@ -678,7 +657,7 @@ function RobotSkinStrip({
   )
 }
 
-const RobotSkinThumb = memo(function RobotSkinThumb({
+function RobotSkinThumb({
   accentColor,
   borderColor,
   index,
@@ -704,13 +683,7 @@ const RobotSkinThumb = memo(function RobotSkinThumb({
   const handlePress = useCallback(() => onPick(index), [index, onPick])
   const editorial = SKIN_EDITORIAL_SPECS[option.id]
 
-  const boxBg = isLocked
-    ? isDark
-      ? '#1E1E24'
-      : '#D4D4D8'
-    : isDark
-      ? editorial.boxTintDark
-      : editorial.boxTintLight
+  const boxBg = isLocked ? (isDark ? '#1E1E24' : '#D4D4D8') : isDark ? editorial.boxTintDark : editorial.boxTintLight
 
   const slotAnimStyle = useAnimatedStyle(() => {
     const delta = cyclicCarouselDelta(index, offset.get(), total)
@@ -772,7 +745,7 @@ const RobotSkinThumb = memo(function RobotSkinThumb({
       </Pressable>
     </Animated.View>
   )
-})
+}
 
 function EquipCtaButton({
   accentColor,
@@ -828,7 +801,7 @@ function EquipCtaButton({
         ]}
       >
         {isVerifying ? (
-          <ActivityIndicator color={buttonTextColor} size="small" />
+          <Spinner color={buttonTextColor} size="sm" />
         ) : isLocked ? (
           <Ionicons color={buttonTextColor} name="lock-closed" size={16} />
         ) : isEquipped ? (

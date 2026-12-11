@@ -23,7 +23,7 @@ export const WALLY_DIALOGUE = {
         subtext: 'F&G sitting at {fg} · My sensors say chill & guard capital',
       },
       {
-        headline: 'Vibes are cooked rn',
+        headline: 'Market looks cooked today!',
         subtext: 'Fear & Greed is {fg} · Let weak hands shake out first',
       },
     ],
@@ -177,9 +177,9 @@ export const WALLY_DIALOGUE = {
 
   // 6. Greeting prefixes (top of hero)
   greeting: {
-    withDomain: 'Yo {name},',
-    demo: 'Hey Trencher,',
-    default: 'Yo fren,',
+    withDomain: 'Hey {name}',
+    demo: 'Hey Trencher',
+    default: 'Hey fren',
   },
 } as const
 

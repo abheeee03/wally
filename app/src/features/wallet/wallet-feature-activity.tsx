@@ -8,6 +8,7 @@ import { Chip } from 'heroui-native/chip'
 import { Pressable, Text, View } from 'react-native'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
+import { AnimatedNumber } from '@/components/animated-number'
 import { ArrowUpRight, Refresh } from '@/components/icons/other-icons'
 import { useCSSVariable } from 'uniwind'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
@@ -201,9 +202,14 @@ function WalletFeatureActivityList({ account }: { account: Account }) {
                           </Chip>
                         </View>
                         <View className="flex-row items-center justify-between gap-3">
-                          <Text className="font-normal flex-1 text-sm text-neutral-600 dark:text-neutral-300">
-                            Slot {transaction.slot.toLocaleString()}
-                          </Text>
+                          <View className="flex-1 flex-row items-center">
+                            <AnimatedNumber
+                              className="font-normal text-sm text-neutral-600 dark:text-neutral-300"
+                              format={{ maximumFractionDigits: 0 }}
+                              prefix="Slot "
+                              value={Number(transaction.slot)}
+                            />
+                          </View>
                           <Text className="font-normal text-right text-sm text-neutral-600 dark:text-neutral-300">
                             {formatTime(transaction.blockTime)}
                           </Text>

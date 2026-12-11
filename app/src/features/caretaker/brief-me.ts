@@ -5,10 +5,17 @@ import type { CryptoNewsItem, MarketPulseResponse, WalletSummaryResponse } from 
 
 export type BriefMode = 'roast' | 'brief'
 
+export type BriefNumericSpec =
+  | { kind: 'compactUsd'; value: number; signed?: boolean }
+  | { kind: 'percent'; value: number; decimals?: number; signed?: boolean }
+  | { kind: 'sol'; value: number; decimals?: number }
+  | { kind: 'integer'; value: number; suffix?: string }
+
 export interface WallyBriefStat {
   label: string
   value: string
   tone?: 'danger' | 'warning' | 'success' | 'neutral'
+  numeric?: BriefNumericSpec
 }
 
 export interface WallyBriefReadout {
@@ -113,15 +120,26 @@ export function buildWallyBriefReadouts(options: {
         : `Side-eyeing your ${riskiest.symbol} bag rn`,
       heroSubtext: `Holding ${bagText} on a ${liqText} reserve pool (${formatPct(riskiest.priceChange24h)} 24h) — one whale exit nukes your slippage. Tap audit before you get stuck.`,
       wallyMood: 'worried',
-      wallyAnimation: isCritical ? 'Angry' : 'Surprised',
+      wallyAnimation: isCritical ? 'Mixamo_Hook_Punch' : 'Mixamo_Nervously_Look_Around',
       inspectMint: riskiest.mint,
       stats: [
-        { label: 'Pool Depth', value: liqText, tone: 'danger' },
-        { label: 'Your Bag', value: bagText, tone: 'warning' },
+        {
+          label: 'Pool Depth',
+          value: liqText,
+          tone: 'danger',
+          numeric: { kind: 'compactUsd', value: riskiest.liquidityUsd },
+        },
+        {
+          label: 'Your Bag',
+          value: bagText,
+          tone: 'warning',
+          numeric: { kind: 'compactUsd', value: riskiest.valueUsd },
+        },
         {
           label: '24h Move',
           value: formatPct(riskiest.priceChange24h),
           tone: riskiest.priceChange24h >= 0 ? 'success' : 'danger',
+          numeric: { kind: 'percent', value: riskiest.priceChange24h, decimals: 1, signed: true },
         },
       ],
     })
@@ -139,12 +157,22 @@ export function buildWallyBriefReadouts(options: {
       heroHeadline: `${pct}% in ${top.symbol}? Bold move bestie`,
       heroSubtext: `${formatCompactMoney(top.valueUsd)} riding on one ticker while F&G is ${fg ? fg.value : 'live'}. One nasty wick and we are both sweating circuits.`,
       wallyMood: 'worried',
-      wallyAnimation: 'Surprised',
+      wallyAnimation: 'Mixamo_Nervously_Look_Around',
       inspectMint: top.mint,
       stats: [
-        { label: 'Weight', value: `${pct}%`, tone: 'warning' },
-        { label: 'Health', value: `${evaluation.score}/100`, tone: evaluation.score >= 60 ? 'success' : 'danger' },
-        { label: 'F&G', value: fg ? `${fg.value}` : '—', tone: 'neutral' },
+        { label: 'Weight', value: `${pct}%`, tone: 'warning', numeric: { kind: 'percent', value: pct, decimals: 0 } },
+        {
+          label: 'Health',
+          value: `${evaluation.score}/100`,
+          tone: evaluation.score >= 60 ? 'success' : 'danger',
+          numeric: { kind: 'integer', value: evaluation.score, suffix: '/100' },
+        },
+        {
+          label: 'F&G',
+          value: fg ? `${fg.value}` : '—',
+          tone: 'neutral',
+          ...(fg ? { numeric: { kind: 'integer' as const, value: fg.value } } : {}),
+        },
       ],
     })
   }
@@ -168,14 +196,20 @@ export function buildWallyBriefReadouts(options: {
         : `${symbol} running ${formatPct(safePool.priceChange24h)} on ${formatCompactMoney(safePool.liquidityUsd)} depth`,
       heroSubtext: `CoinGecko /insights radar clocked ${safePool.name} doing ${formatCompactMoney(safePool.volume24hUsd)} 24h vol (${verdict.badge}). ${verdict.tier === 'risky' ? 'Trap alert — skip thin size.' : 'Clean reserve depth if you are watching entries.'}`,
       wallyMood: isFear ? 'alert' : 'happy',
-      wallyAnimation: isFear ? 'Surprised' : 'Happy',
+      wallyAnimation: isFear ? 'Mixamo_Nervously_Look_Around' : 'Mixamo_Excited',
       inspectMint: safePool.baseTokenMint,
       stats: [
-        { label: '24h Vol', value: formatCompactMoney(safePool.volume24hUsd), tone: 'neutral' },
+        {
+          label: '24h Vol',
+          value: formatCompactMoney(safePool.volume24hUsd),
+          tone: 'neutral',
+          numeric: { kind: 'compactUsd', value: safePool.volume24hUsd },
+        },
         {
           label: 'Depth',
           value: formatCompactMoney(safePool.liquidityUsd),
           tone: verdict.tier === 'safe' ? 'success' : 'warning',
+          numeric: { kind: 'compactUsd', value: safePool.liquidityUsd },
         },
         { label: 'Verdict', value: verdict.badge, tone: verdict.tier === 'safe' ? 'success' : 'danger' },
       ],
@@ -193,12 +227,22 @@ export function buildWallyBriefReadouts(options: {
       heroHeadline: 'Fresh alpha off CoinGecko wire',
       heroSubtext: `"${topArticle.title}" — ${fg ? `Market F&G sits at ${fg.value}/100 rn.` : 'Live on your /insights feed.'} Stay sharp, don't FOMO blind.`,
       wallyMood: 'happy',
-      wallyAnimation: 'Wink',
+      wallyAnimation: 'Mixamo_Acknowledging',
       articleUrl: topArticle.url,
       stats: [
         { label: 'Source', value: topArticle.sourceName.slice(0, 14), tone: 'neutral' },
-        { label: 'F&G', value: fg ? `${fg.value}/100` : '—', tone: fg && fg.value <= 25 ? 'danger' : 'neutral' },
-        { label: 'Health', value: `${evaluation.score}/100`, tone: evaluation.score >= 60 ? 'success' : 'warning' },
+        {
+          label: 'F&G',
+          value: fg ? `${fg.value}/100` : '—',
+          tone: fg && fg.value <= 25 ? 'danger' : 'neutral',
+          ...(fg ? { numeric: { kind: 'integer' as const, value: fg.value, suffix: '/100' } } : {}),
+        },
+        {
+          label: 'Health',
+          value: `${evaluation.score}/100`,
+          tone: evaluation.score >= 60 ? 'success' : 'warning',
+          numeric: { kind: 'integer', value: evaluation.score, suffix: '/100' },
+        },
       ],
     })
   }
@@ -214,11 +258,21 @@ export function buildWallyBriefReadouts(options: {
       heroHeadline: `Left ${rentScan!.reclaimableSol.toFixed(3)} SOL on the floor`,
       heroSubtext: `${emptyCount} dead token accounts holding your SOL hostage for zero reason. Hit Reclaim and let me vacuum it back.`,
       wallyMood: 'alert',
-      wallyAnimation: 'Wave',
+      wallyAnimation: 'Wally_Hello',
       stats: [
-        { label: 'Trapped', value: `${rentScan!.reclaimableSol.toFixed(3)} SOL`, tone: 'warning' },
-        { label: 'Accounts', value: `${emptyCount}`, tone: 'neutral' },
-        { label: 'Health', value: `${evaluation.score}/100`, tone: evaluation.score >= 60 ? 'success' : 'warning' },
+        {
+          label: 'Trapped',
+          value: `${rentScan!.reclaimableSol.toFixed(3)} SOL`,
+          tone: 'warning',
+          numeric: { kind: 'sol', value: rentScan!.reclaimableSol, decimals: 3 },
+        },
+        { label: 'Accounts', value: `${emptyCount}`, tone: 'neutral', numeric: { kind: 'integer', value: emptyCount } },
+        {
+          label: 'Health',
+          value: `${evaluation.score}/100`,
+          tone: evaluation.score >= 60 ? 'success' : 'warning',
+          numeric: { kind: 'integer', value: evaluation.score, suffix: '/100' },
+        },
       ],
     })
   }
@@ -233,11 +287,21 @@ export function buildWallyBriefReadouts(options: {
       heroHeadline: `Bags looking crispy (${evaluation.score}/100)`,
       heroSubtext: `Zero thin-pool traps detected and CoinGecko pulse is ${fg ? `at ${fg.value}/100 (${fg.label.replace('_', ' ')})` : 'steady'}. Keep those diamond circuits calm.`,
       wallyMood: 'happy',
-      wallyAnimation: 'Wave',
+      wallyAnimation: 'Mixamo_Happy_Idle',
       stats: [
-        { label: 'Health', value: `${evaluation.score}/100`, tone: 'success' },
-        { label: 'F&G', value: fg ? `${fg.value}` : '—', tone: 'neutral' },
-        { label: 'Traps', value: '0', tone: 'success' },
+        {
+          label: 'Health',
+          value: `${evaluation.score}/100`,
+          tone: 'success',
+          numeric: { kind: 'integer', value: evaluation.score, suffix: '/100' },
+        },
+        {
+          label: 'F&G',
+          value: fg ? `${fg.value}` : '—',
+          tone: 'neutral',
+          ...(fg ? { numeric: { kind: 'integer' as const, value: fg.value } } : {}),
+        },
+        { label: 'Traps', value: '0', tone: 'success', numeric: { kind: 'integer', value: 0 } },
       ],
     })
   }

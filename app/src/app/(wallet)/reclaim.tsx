@@ -4,10 +4,12 @@ import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
 import { Chip } from 'heroui-native/chip'
+import { Spinner } from 'heroui-native/spinner'
 import { useToast } from 'heroui-native/toast'
 import { useMemo, useState } from 'react'
-import { ActivityIndicator, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 
+import { AnimatedNumber, AnimatedSol, ButtonAnimatedSol, ChipAnimatedNumber } from '@/components/animated-number'
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
 import { triggerCelebration } from '@/features/caretaker/celebration-store'
 import { useMarketPulse, useRentScan, useWalletSummary } from '@/features/caretaker/data-access/use-wally-data'
@@ -133,7 +135,7 @@ export default function ReclaimScreen() {
         </Card>
       ) : rentScanQuery.isLoading ? (
         <View className="items-center gap-3 py-12">
-          <ActivityIndicator color={tintColor} size="large" />
+          <Spinner color={tintColor} size="lg" />
           <Text className="font-normal text-sm text-muted">Scanning SPL & Token-2022 accounts...</Text>
         </View>
       ) : (
@@ -142,27 +144,59 @@ export default function ReclaimScreen() {
             <View className="flex-row items-center justify-between">
               <Text className="text-lg font-bold text-foreground">Trapped SOL Rent</Text>
               <Chip color={emptyAccounts.length > 0 ? 'warning' : 'success'} size="sm" variant="soft">
-                {emptyAccounts.length > 0 ? `${emptyAccounts.length} Empty` : 'Spotless'}
+                {emptyAccounts.length > 0 ? (
+                  <ChipAnimatedNumber
+                    format={{ maximumFractionDigits: 0 }}
+                    suffix=" Empty"
+                    value={emptyAccounts.length}
+                  />
+                ) : (
+                  <Chip.Label>Spotless</Chip.Label>
+                )}
               </Chip>
             </View>
 
             {emptyAccounts.length > 0 ? (
               <>
-                <Text className="font-normal text-sm text-muted">
-                  {`Found ${emptyAccounts.length} empty token account${emptyAccounts.length === 1 ? '' : 's'} locking ${reclaimableSol.toFixed(4)} SOL across ${batchCount} batch tx.`}
-                </Text>
+                <View className="flex-row flex-wrap items-center gap-x-1">
+                  <Text className="font-normal text-sm text-muted">Found</Text>
+                  <AnimatedNumber
+                    className="text-sm font-bold text-foreground"
+                    format={{ maximumFractionDigits: 0 }}
+                    value={emptyAccounts.length}
+                  />
+                  <Text className="font-normal text-sm text-muted">
+                    {`empty token account${emptyAccounts.length === 1 ? '' : 's'} locking`}
+                  </Text>
+                  <AnimatedSol className="text-sm font-bold text-foreground" decimals={4} value={reclaimableSol} />
+                  <Text className="font-normal text-sm text-muted">across</Text>
+                  <AnimatedNumber
+                    className="text-sm font-bold text-foreground"
+                    format={{ maximumFractionDigits: 0 }}
+                    value={batchCount}
+                  />
+                  <Text className="font-normal text-sm text-muted">batch tx.</Text>
+                </View>
                 <Button isDisabled={isSubmitting} onPress={() => void handleReclaim()}>
-                  <Button.Label>
-                    {isSubmitting ? 'Signing...' : `Reclaim ${reclaimableSol.toFixed(4)} SOL`}
-                  </Button.Label>
+                  {isSubmitting ? (
+                    <Button.Label>Signing...</Button.Label>
+                  ) : (
+                    <View className="flex-row items-center gap-1.5">
+                      <Button.Label>Reclaim</Button.Label>
+                      <ButtonAnimatedSol decimals={4} value={reclaimableSol} />
+                    </View>
+                  )}
                 </Button>
               </>
             ) : (
               <>
-                <Text className="font-normal text-sm text-muted">
-                  Wallet spotless! 0 trapped accounts. Send a lightweight Daily Caretaker Check-In Memo tx to verify
-                  signing end-to-end.
-                </Text>
+                <View className="flex-row flex-wrap items-center gap-x-1">
+                  <Text className="font-normal text-sm text-muted">Wallet spotless!</Text>
+                  <AnimatedNumber className="text-sm font-bold text-foreground" value={0} />
+                  <Text className="font-normal text-sm text-muted">
+                    trapped accounts. Send a lightweight Daily Caretaker Check-In Memo tx to verify signing end-to-end.
+                  </Text>
+                </View>
                 <Button isDisabled={isSubmitting} onPress={() => void handleDailyCheckIn()}>
                   <Button.Label>{isSubmitting ? 'Signing...' : 'Daily Caretaker Check-In'}</Button.Label>
                 </Button>
@@ -189,9 +223,20 @@ export default function ReclaimScreen() {
 
           <Card className="gap-2 p-4">
             <Text className="text-sm font-bold text-foreground">CoinGecko Dust Classification</Text>
-            <Text className="font-normal text-xs text-muted">
-              {`Dead zero-liquidity dust (<$500 liq): ${evaluation.deadDustHoldings.length} · Salvageable micro-bags: ${evaluation.salvageableDustHoldings.length}`}
-            </Text>
+            <View className="flex-row flex-wrap items-center gap-x-1">
+              <Text className="font-normal text-xs text-muted">Dead zero-liquidity dust (&lt;$500 liq):</Text>
+              <AnimatedNumber
+                className="text-xs font-semibold text-foreground"
+                format={{ maximumFractionDigits: 0 }}
+                value={evaluation.deadDustHoldings.length}
+              />
+              <Text className="font-normal text-xs text-muted">· Salvageable micro-bags:</Text>
+              <AnimatedNumber
+                className="text-xs font-semibold text-foreground"
+                format={{ maximumFractionDigits: 0 }}
+                value={evaluation.salvageableDustHoldings.length}
+              />
+            </View>
           </Card>
 
           <CoinGeckoAttribution />

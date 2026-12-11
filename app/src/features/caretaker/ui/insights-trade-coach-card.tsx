@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { Chip } from 'heroui-native/chip'
 import { StyleSheet, Text, View } from 'react-native'
 
+import { AnimatedNumber, AnimatedUsd } from '@/components/animated-number'
 import { useCSSVariable } from 'uniwind'
 
 import type { TradeCoachReport } from '@/features/caretaker/insights-engine'
@@ -45,9 +46,6 @@ export function InsightsTradeCoachCard({
             icon: '#059669',
           }
 
-  const unrealizedPrefix = report.unrealizedPnlUsd >= 0 ? '+' : '-'
-  const unrealizedFormatted = `${unrealizedPrefix}$${Math.abs(report.unrealizedPnlUsd).toFixed(2)}`
-
   return (
     <View style={{ gap: 10 }}>
       <View className="flex-row items-center justify-between">
@@ -76,11 +74,31 @@ export function InsightsTradeCoachCard({
           </View>
         ) : (
           <>
-            <View className="flex-row items-center justify-between gap-2">
-              <Text className="flex-1 text-sm font-bold text-neutral-900 dark:text-white">{report.summaryLine}</Text>
-              <Text className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
-                {`Unrealized ${unrealizedFormatted}`}
-              </Text>
+            <View className="flex-row items-start justify-between gap-2">
+              <View className="flex-1 flex-row flex-wrap items-center gap-x-1">
+                <AnimatedNumber
+                  className="text-sm font-bold text-neutral-900 dark:text-white"
+                  format={{ maximumFractionDigits: 0 }}
+                  value={report.txCount7d}
+                />
+                <Text className="text-sm font-bold text-neutral-900 dark:text-white">
+                  {`Solana ${report.txCount7d === 1 ? 'swap/tx' : 'swaps/txs'} this week · Net realized`}
+                </Text>
+                <AnimatedUsd
+                  className="text-sm font-bold text-neutral-900 dark:text-white"
+                  compact
+                  signed
+                  value={report.realizedPnlUsd}
+                />
+              </View>
+              <View className="flex-row items-center gap-1 pt-0.5">
+                <Text className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">Unrealized</Text>
+                <AnimatedUsd
+                  className="text-xs font-semibold text-neutral-500 dark:text-neutral-400"
+                  signed
+                  value={report.unrealizedPnlUsd}
+                />
+              </View>
             </View>
 
             <View

@@ -1,25 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { Button } from 'heroui-native/button'
 import { Chip } from 'heroui-native/chip'
-import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Spinner } from 'heroui-native/spinner'
+import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 
+import { AnimatedRelativeTime } from '@/components/animated-number'
 import { ArrowUpRight, Refresh } from '@/components/icons/other-icons'
 import { useCSSVariable } from 'uniwind'
 
 import type { CryptoNewsItem } from '@/services/proxy-client'
-
-function formatRelativeTime(iso: string): string {
-  const timestamp = Date.parse(iso)
-  if (!Number.isFinite(timestamp)) return 'Recent'
-  const diffSeconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000))
-  if (diffSeconds < 60) return 'Just now'
-  const diffMinutes = Math.floor(diffSeconds / 60)
-  if (diffMinutes < 60) return `${diffMinutes}m ago`
-  const diffHours = Math.floor(diffMinutes / 60)
-  if (diffHours < 24) return `${diffHours}h ago`
-  const diffDays = Math.floor(diffHours / 24)
-  return `${diffDays}d ago`
-}
 
 export function CryptoNewsSection({
   articles,
@@ -41,7 +30,7 @@ export function CryptoNewsSection({
   const [backgroundColor, borderColor] = useCSSVariable(['--surface', '--border']) as [string, string]
   const cardSurface = {
     backgroundColor,
-    borderColor,
+    borderColor: isDark ? borderColor : '#FFFFFF',
   }
 
   return (
@@ -67,7 +56,7 @@ export function CryptoNewsSection({
 
       {isLoading ? (
         <View className="flex-row items-center gap-3 p-4" style={[styles.card, cardSurface]}>
-          <ActivityIndicator color={tintColor} size="small" />
+          <Spinner color={tintColor} size="sm" />
           <Text className="font-normal text-sm text-neutral-500 dark:text-neutral-400">
             Fetching CoinGecko news feed...
           </Text>
@@ -119,9 +108,16 @@ export function CryptoNewsSection({
                   {article.title}
                 </Text>
                 <View className="flex-row items-center gap-2">
-                  <Text className="font-medium text-xs text-neutral-500 dark:text-neutral-400" numberOfLines={1}>
-                    {`${article.sourceName} · ${formatRelativeTime(article.postedAt)}`}
-                  </Text>
+                  <View className="flex-1 flex-row items-center">
+                    <Text className="font-medium text-xs text-neutral-500 dark:text-neutral-400" numberOfLines={1}>
+                      {`${article.sourceName} · `}
+                    </Text>
+                    <AnimatedRelativeTime
+                      className="font-medium text-xs text-neutral-500 dark:text-neutral-400"
+                      iso={article.postedAt}
+                      numberOfLines={1}
+                    />
+                  </View>
                   {article.type === 'guide' ? (
                     <Chip color="accent" size="sm" variant="soft">
                       Guide
@@ -142,7 +138,7 @@ export function CryptoNewsSection({
 const styles = StyleSheet.create({
   card: {
     borderRadius: 20,
-    borderWidth: 1,
+    borderWidth: 2,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.04,

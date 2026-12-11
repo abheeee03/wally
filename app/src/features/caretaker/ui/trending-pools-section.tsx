@@ -1,21 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
+import { AnimatedPercent, AnimatedTokenPrice, AnimatedUsd } from '@/components/animated-number'
 import { useCSSVariable } from 'uniwind'
 
 import type { TrendingPoolItem } from '@/services/proxy-client'
-
-function formatCompactLiquidity(value: number): string {
-  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(1)}M liq`
-  if (value >= 1_000) return `$${(value / 1_000).toFixed(0)}K liq`
-  return `$${value.toFixed(0)} liq`
-}
-
-function formatPoolPrice(price: number): string {
-  if (price >= 1) return `$${price.toFixed(2)}`
-  if (price >= 0.01) return `$${price.toFixed(4)}`
-  return `$${price.toFixed(6)}`
-}
 
 export function TrendingPoolsSection({
   pools,
@@ -31,7 +20,7 @@ export function TrendingPoolsSection({
 
   const cardSurface = {
     backgroundColor,
-    borderColor,
+    borderColor: isDark ? borderColor : '#FFFFFF',
   }
 
   return (
@@ -64,21 +53,35 @@ export function TrendingPoolsSection({
                 <Text className="text-sm font-bold text-neutral-900 dark:text-white" numberOfLines={1}>
                   {pool.name}
                 </Text>
-                <Text className="font-normal text-xs text-neutral-500 dark:text-neutral-400" numberOfLines={1}>
-                  {`${pool.baseTokenName ?? pool.baseTokenSymbol ?? 'Solana Pool'} · ${formatCompactLiquidity(pool.liquidityUsd)}`}
-                </Text>
+                <View className="flex-row items-center">
+                  <Text className="font-normal text-xs text-neutral-500 dark:text-neutral-400" numberOfLines={1}>
+                    {`${pool.baseTokenName ?? pool.baseTokenSymbol ?? 'Solana Pool'} · `}
+                  </Text>
+                  <AnimatedUsd
+                    className="font-normal text-xs text-neutral-500 dark:text-neutral-400"
+                    compact
+                    kDecimals={0}
+                    mDecimals={1}
+                    smallDecimals={0}
+                    suffix=" liq"
+                    value={pool.liquidityUsd}
+                  />
+                </View>
               </View>
 
               <View className="items-end gap-0.5">
-                <Text className="text-sm font-bold text-neutral-900 dark:text-white">
-                  {formatPoolPrice(pool.priceUsd)}
-                </Text>
-                <Text
+                <AnimatedTokenPrice
+                  className="text-sm font-bold text-neutral-900 dark:text-white"
+                  value={pool.priceUsd}
+                />
+                <AnimatedPercent
                   className="text-xs font-semibold"
+                  decimals={1}
+                  signed
                   style={{ color: isPositive ? (isDark ? '#34D399' : '#059669') : isDark ? '#FB7185' : '#E11D48' }}
-                >
-                  {`${isPositive ? '+' : ''}${pool.priceChange24h.toFixed(1)}% (24h)`}
-                </Text>
+                  suffix="% (24h)"
+                  value={pool.priceChange24h}
+                />
               </View>
 
               {pool.baseTokenMint ? (
@@ -95,7 +98,7 @@ export function TrendingPoolsSection({
 const styles = StyleSheet.create({
   card: {
     borderRadius: 20,
-    borderWidth: 1,
+    borderWidth: 2,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.04,

@@ -116,10 +116,10 @@ export function WalletFeatureEntry() {
 
         <View className="my-2">
           <Wally3DView
-            animationName="Idle"
+            animationName="Wally_Idle"
             cameraZ={3.6}
             height={310}
-            mood="sleeping"
+            mood="happy"
             oneShotTrigger={tapState?.trigger ?? null}
             onPressWally={handleTapIdleWally}
             showDebugChips={false}
@@ -134,7 +134,7 @@ export function WalletFeatureEntry() {
               styles.card,
               {
                 backgroundColor: primaryColor,
-                borderColor,
+                borderColor: isDark ? borderColor : '#FFFFFF',
               },
             ]}
           >
@@ -165,7 +165,7 @@ export function WalletFeatureEntry() {
 const styles = StyleSheet.create({
   card: {
     borderRadius: 24,
-    borderWidth: 1,
+    borderWidth: 2,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,

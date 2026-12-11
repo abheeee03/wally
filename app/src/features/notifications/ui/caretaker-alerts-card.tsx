@@ -3,10 +3,14 @@ import { useStore } from '@nanostores/react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
+import { Checkbox } from 'heroui-native/checkbox'
 import { Chip } from 'heroui-native/chip'
+import { Separator } from 'heroui-native/separator'
+import { Spinner } from 'heroui-native/spinner'
+import { Switch } from 'heroui-native/switch'
 import { useToast } from 'heroui-native/toast'
 import { useEffect, useState } from 'react'
-import { Switch, Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 
 import { $demoWalletEnabled, DEMO_TRENCH_WALLET_ADDRESS } from '@/features/caretaker/demo-wallet'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
@@ -137,50 +141,88 @@ export function CaretakerAlertsCard() {
       </Card.Description>
 
       {/* Master Switch */}
-      <View className="flex-row items-center justify-between gap-2 rounded-xl border border-neutral-200 p-3 dark:border-neutral-800">
+      <View className="flex-row items-center justify-between gap-2 rounded-xl border border-border p-3">
         <View className="flex-1 gap-0.5">
           <Text className="text-sm font-semibold text-foreground">Background Guard</Text>
           <Text className="font-normal text-xs text-muted">Runs headless every 15–30 min &amp; syncs widget</Text>
         </View>
-        <Switch onValueChange={(v) => void handleToggleMasterGuard(v)} value={prefs.backgroundGuardEnabled} />
+        <Switch
+          accessibilityLabel="Toggle Background Guard"
+          isSelected={prefs.backgroundGuardEnabled}
+          onSelectedChange={(v) => void handleToggleMasterGuard(v)}
+        />
       </View>
 
-      {/* 4 Category Switches */}
+      {/* 4 Category Checkboxes */}
       <View className="gap-2.5">
-        <View className="flex-row items-center justify-between gap-2">
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: prefs.riskAlertsEnabled }}
+          className="flex-row items-center justify-between gap-2"
+          onPress={() => void handleUpdatePref({ riskAlertsEnabled: !prefs.riskAlertsEnabled })}
+        >
           <Text className="flex-1 text-sm text-foreground">Thin-Pool &amp; Drawdown Risks</Text>
-          <Switch
-            onValueChange={(v) => void handleUpdatePref({ riskAlertsEnabled: v })}
-            value={prefs.riskAlertsEnabled}
+          <Checkbox
+            accessibilityLabel="Toggle Thin-Pool & Drawdown Risks"
+            isSelected={prefs.riskAlertsEnabled}
+            onSelectedChange={(v) => void handleUpdatePref({ riskAlertsEnabled: v })}
+            variant="secondary"
           />
-        </View>
+        </Pressable>
 
-        <View className="flex-row items-center justify-between gap-2">
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: prefs.rentAlertsEnabled }}
+          className="flex-row items-center justify-between gap-2"
+          onPress={() => void handleUpdatePref({ rentAlertsEnabled: !prefs.rentAlertsEnabled })}
+        >
           <Text className="flex-1 text-sm text-foreground">Trapped SOL Rent</Text>
-          <Switch
-            onValueChange={(v) => void handleUpdatePref({ rentAlertsEnabled: v })}
-            value={prefs.rentAlertsEnabled}
+          <Checkbox
+            accessibilityLabel="Toggle Trapped SOL Rent"
+            isSelected={prefs.rentAlertsEnabled}
+            onSelectedChange={(v) => void handleUpdatePref({ rentAlertsEnabled: v })}
+            variant="secondary"
           />
-        </View>
+        </Pressable>
 
-        <View className="flex-row items-center justify-between gap-2">
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: prefs.bagIntelEnabled }}
+          className="flex-row items-center justify-between gap-2"
+          onPress={() => void handleUpdatePref({ bagIntelEnabled: !prefs.bagIntelEnabled })}
+        >
           <Text className="flex-1 text-sm text-foreground">CoinGecko Bag Insights</Text>
-          <Switch onValueChange={(v) => void handleUpdatePref({ bagIntelEnabled: v })} value={prefs.bagIntelEnabled} />
-        </View>
+          <Checkbox
+            accessibilityLabel="Toggle CoinGecko Bag Insights"
+            isSelected={prefs.bagIntelEnabled}
+            onSelectedChange={(v) => void handleUpdatePref({ bagIntelEnabled: v })}
+            variant="secondary"
+          />
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: prefs.dailyCheckInEnabled }}
+          className="flex-row items-center justify-between gap-2"
+          onPress={() => void handleUpdatePref({ dailyCheckInEnabled: !prefs.dailyCheckInEnabled })}
+        >
+          <Text className="flex-1 text-sm text-foreground">Daily Check-In Reminder (9:30 AM)</Text>
+          <Checkbox
+            accessibilityLabel="Toggle Daily Check-In Reminder"
+            isSelected={prefs.dailyCheckInEnabled}
+            onSelectedChange={(v) => void handleUpdatePref({ dailyCheckInEnabled: v })}
+            variant="secondary"
+          />
+        </Pressable>
+
+        <Separator className="my-1" />
 
         <View className="flex-row items-center justify-between gap-2">
-          <Text className="flex-1 text-sm text-foreground">Daily Check-In Reminder (9:30 AM)</Text>
-          <Switch
-            onValueChange={(v) => void handleUpdatePref({ dailyCheckInEnabled: v })}
-            value={prefs.dailyCheckInEnabled}
-          />
-        </View>
-
-        <View className="flex-row items-center justify-between gap-2 border-t border-neutral-200 pt-2.5 dark:border-neutral-800">
           <Text className="flex-1 text-sm font-medium text-foreground">Quiet Hours (11 PM – 8 AM)</Text>
           <Switch
-            onValueChange={(v) => void handleUpdatePref({ quietHoursEnabled: v })}
-            value={prefs.quietHoursEnabled}
+            accessibilityLabel="Toggle Quiet Hours"
+            isSelected={prefs.quietHoursEnabled}
+            onSelectedChange={(v) => void handleUpdatePref({ quietHoursEnabled: v })}
           />
         </View>
       </View>
@@ -192,6 +234,7 @@ export function CaretakerAlertsCard() {
         </Button>
 
         <Button isDisabled={isScanning} onPress={() => void handleRunGuardScanNow()} size="sm">
+          {isScanning ? <Spinner color="#FFFFFF" size="sm" /> : null}
           <Button.Label>{isScanning ? 'Scanning via proxy...' : 'Run Guard Scan Now'}</Button.Label>
         </Button>
       </View>

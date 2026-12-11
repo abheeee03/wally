@@ -150,6 +150,7 @@ export interface LoadedWallyModel {
   gltf: GLTF
   pivot: THREE.Group
   clipsByName: Map<string, THREE.AnimationClip>
+  eyesPivotNode: THREE.Object3D | null
   mouthNode: THREE.Object3D | null
   tearLeftNode: THREE.Object3D | null
   tearRightNode: THREE.Object3D | null
@@ -160,6 +161,10 @@ export interface LoadedWallyModel {
   cableNode: THREE.Object3D | null
   eyeLeftNode: THREE.Object3D | null
   eyeRightNode: THREE.Object3D | null
+  pxFaceRootNode: THREE.Object3D | null
+  pxEyeNodes: THREE.Object3D[]
+  pxMouthNodes: THREE.Object3D[]
+  pxTearNodes: THREE.Object3D[]
   questionFaceNode: THREE.Group | null
 }
 
@@ -206,6 +211,31 @@ export async function loadWallyGlbModel(variant: WallyModelVariant = 'default'):
   const eyeLeftNode = gltf.scene.getObjectByName('Bot_Eye_L') ?? null
   const eyeRightNode = gltf.scene.getObjectByName('Bot_Eye_R') ?? null
   const eyesPivotNode = gltf.scene.getObjectByName('Bot_Eyes_Pivot') ?? null
+  const pxFaceRootNode = gltf.scene.getObjectByName('Px_Face_Root') ?? null
+
+  const pxEyeNodes: THREE.Object3D[] = []
+  const pxMouthNodes: THREE.Object3D[] = []
+  const pxTearNodes: THREE.Object3D[] = []
+
+  if (pxFaceRootNode) {
+    pxFaceRootNode.visible = false
+    pxFaceRootNode.traverse((child) => {
+      if (child === pxFaceRootNode) return
+      if (child.name.startsWith('Px_Eyes_')) {
+        child.scale.set(0, 0, 0)
+        child.visible = false
+        pxEyeNodes.push(child)
+      } else if (child.name.startsWith('Px_Mouth_')) {
+        child.scale.set(0, 0, 0)
+        child.visible = false
+        pxMouthNodes.push(child)
+      } else if (child.name.startsWith('Px_Tears_')) {
+        child.scale.set(0, 0, 0)
+        child.visible = false
+        pxTearNodes.push(child)
+      }
+    })
+  }
 
   const questionFaceNode = createPixelQuestionFaceGroup()
   questionFaceNode.visible = false
@@ -240,6 +270,7 @@ export async function loadWallyGlbModel(variant: WallyModelVariant = 'default'):
     gltf,
     pivot,
     clipsByName,
+    eyesPivotNode,
     mouthNode,
     tearLeftNode,
     tearRightNode,
@@ -250,6 +281,10 @@ export async function loadWallyGlbModel(variant: WallyModelVariant = 'default'):
     cableNode,
     eyeLeftNode,
     eyeRightNode,
+    pxFaceRootNode,
+    pxEyeNodes,
+    pxMouthNodes,
+    pxTearNodes,
     questionFaceNode,
   }
 }

@@ -108,7 +108,7 @@ describe('brief-me', () => {
 
     expect(readouts[0]?.mode).toBe('roast')
     expect(readouts[0]?.heroHeadline).toContain('MMEME')
-    expect(readouts[0]?.wallyAnimation).toBe('Angry')
+    expect(readouts[0]?.wallyAnimation).toBe('Mixamo_Hook_Punch')
     expect(readouts[0]?.inspectMint).toBe('ThinMint111111111111111111111111111111111')
 
     const second = pickWallyBriefReadout({

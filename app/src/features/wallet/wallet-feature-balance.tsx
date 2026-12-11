@@ -1,5 +1,5 @@
+import { AnimatedSolLamports } from '@/components/animated-number'
 import { DollarIcon, Refresh } from '@/components/icons/other-icons'
-import type { Lamports } from '@solana/kit'
 import { Account } from '@wallet-ui/react-native-kit'
 import { Card } from 'heroui-native/card'
 import { Pressable, Text, View } from 'react-native'
@@ -10,23 +10,11 @@ import { formatError } from './util/format-error'
 import { WalletUiStatusAlert } from './ui/wallet-ui-status-alert'
 
 export const LAMPORTS_PER_SOL = 1_000_000_000n
-function formatLamports(lamports: Lamports) {
-  const fractional = lamports % LAMPORTS_PER_SOL
-  const whole = lamports / LAMPORTS_PER_SOL
-
-  if (fractional === 0n) {
-    return `${whole.toLocaleString()} SOL`
-  }
-
-  const fractionalDisplay = fractional.toString().padStart(9, '0').replace(/0+$/, '')
-  return `${whole.toLocaleString()}.${fractionalDisplay} SOL`
-}
 
 export function WalletFeatureBalance({ account }: { account: Account }) {
   const balance = useGetBalance(account.address)
   const tintColor = useCSSVariable('--accent') as string
   const value = balance.data?.value
-  const balanceText = value !== undefined ? formatLamports(value) : balance.isError ? 'Unable to load' : 'Loading...'
   // A failed refetch keeps the last value, so say so rather than passing it off as current.
   const isStale = value !== undefined && balance.isError
 
@@ -47,7 +35,15 @@ export function WalletFeatureBalance({ account }: { account: Account }) {
           </View>
         </View>
         <View className="gap-1">
-          <Text className="text-2xl font-bold text-neutral-900 text-right dark:text-white">{balanceText}</Text>
+          {value !== undefined ? (
+            <View className="items-end">
+              <AnimatedSolLamports className="text-2xl font-bold text-neutral-900 dark:text-white" lamports={value} />
+            </View>
+          ) : (
+            <Text className="text-2xl font-bold text-neutral-900 text-right dark:text-white">
+              {balance.isError ? 'Unable to load' : 'Loading...'}
+            </Text>
+          )}
           {isStale ? (
             <Text className="font-normal text-right text-sm text-neutral-500 dark:text-neutral-400">
               Last known value; refresh failed

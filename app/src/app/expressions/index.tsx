@@ -4,42 +4,47 @@ import { Chip } from 'heroui-native/chip'
 import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 
+import { AnimatedNumber } from '@/components/animated-number'
 import { triggerChipHaptic, triggerTapHaptic, useWallyAudio } from '@/features/caretaker/lib/feedback'
 import type { WallyMood } from '@/features/caretaker/types'
 import { type FaceFeatureOverride, Wally3DView } from '@/features/caretaker/ui/wally-3d-view'
 import {
+  formatAnimationLabel,
+  isPixelClip,
   pickReactionAnimation,
   shouldShowMouth,
   shouldShowTears,
-  WALLY_ANIMATION_NAMES,
+  WALLY_LEGACY_ANIMATION_NAMES,
+  WALLY_PIXEL_ANIMATION_NAMES,
   type WallyAnimationName,
 } from '@/features/caretaker/wally-animation'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 
 const DEMO_CYCLE: WallyAnimationName[] = [
+  'Wally_Hello',
+  'Mixamo_Happy_Idle',
+  'Mixamo_Excited',
+  'Mixamo_Silly_Dancing',
+  'Mixamo_Twist_Dance',
+  'Mixamo_Hook_Punch',
+  'Mixamo_Nervously_Look_Around',
+  'Mixamo_Sad_Idle',
   'Idle',
-  'Happy',
-  'Surprised',
-  'Wave',
-  'Wink',
-  'Angry',
-  'Sad',
-  'Bored',
   'Sleep',
 ]
 
 const MOOD_PRESETS: { mood: WallyMood; anim: WallyAnimationName; label: string }[] = [
-  { mood: 'happy', anim: 'Happy', label: 'Happy' },
-  { mood: 'alert', anim: 'Surprised', label: 'Alert' },
-  { mood: 'worried', anim: 'Sad', label: 'Worried' },
+  { mood: 'happy', anim: 'Mixamo_Happy_Idle', label: 'Happy' },
+  { mood: 'alert', anim: 'Mixamo_Nervously_Look_Around', label: 'Alert' },
+  { mood: 'worried', anim: 'Mixamo_Sad_Idle', label: 'Worried' },
   { mood: 'sleeping', anim: 'Sleep', label: 'Sleeping' },
-  { mood: 'celebrating', anim: 'Wave', label: 'Celebrating' },
+  { mood: 'celebrating', anim: 'Mixamo_Excited', label: 'Celebrating' },
 ]
 
 export default function ExpressionsScreen() {
   const { playTapSound } = useWallyAudio()
 
-  const [selectedAnim, setSelectedAnim] = useState<WallyAnimationName>('Idle')
+  const [selectedAnim, setSelectedAnim] = useState<WallyAnimationName>('Wally_Hello')
   const [selectedMood, setSelectedMood] = useState<WallyMood>('happy')
   const [mouthOverride, setMouthOverride] = useState<FaceFeatureOverride>('auto')
   const [tearsOverride, setTearsOverride] = useState<FaceFeatureOverride>('auto')
@@ -58,7 +63,7 @@ export default function ExpressionsScreen() {
         const idx = DEMO_CYCLE.indexOf(prev)
         return DEMO_CYCLE[(idx + 1) % DEMO_CYCLE.length]!
       })
-    }, 2200)
+    }, 3000)
     return () => clearInterval(timer)
   }, [isAutoCycling])
 
@@ -83,6 +88,7 @@ export default function ExpressionsScreen() {
     playTapSound()
   }
 
+  const isPixel = isPixelClip(selectedAnim)
   const mouthActive = mouthOverride === 'show' || (mouthOverride === 'auto' && shouldShowMouth(selectedAnim))
   const tearsActive = tearsOverride === 'show' || (tearsOverride === 'auto' && shouldShowTears(selectedAnim))
 
@@ -101,12 +107,19 @@ export default function ExpressionsScreen() {
       <Card className="gap-3 p-4">
         <View className="flex-row items-center justify-between gap-2">
           <View className="flex-row gap-2">
-            <Chip color={mouthActive ? 'success' : 'default'} size="sm" variant="soft">
-              <Chip.Label>{`Mouth: ${mouthActive ? 'On' : 'Off'}`}</Chip.Label>
+            <Chip color={isPixel ? 'accent' : 'default'} size="sm" variant="soft">
+              <Chip.Label>{isPixel ? 'Face: Pixel LED' : 'Face: Classic'}</Chip.Label>
             </Chip>
-            <Chip color={tearsActive ? 'accent' : 'default'} size="sm" variant="soft">
-              <Chip.Label>{`Tears: ${tearsActive ? 'On' : 'Off'}`}</Chip.Label>
-            </Chip>
+            {!isPixel ? (
+              <>
+                <Chip color={mouthActive ? 'success' : 'default'} size="sm" variant="soft">
+                  <Chip.Label>{`Mouth: ${mouthActive ? 'On' : 'Off'}`}</Chip.Label>
+                </Chip>
+                <Chip color={tearsActive ? 'accent' : 'default'} size="sm" variant="soft">
+                  <Chip.Label>{`Tears: ${tearsActive ? 'On' : 'Off'}`}</Chip.Label>
+                </Chip>
+              </>
+            ) : null}
           </View>
           <Button
             onPress={() => {
@@ -158,9 +171,44 @@ export default function ExpressionsScreen() {
       </Card>
 
       <Card className="gap-3 p-4">
-        <Text className="text-sm font-bold text-foreground">{`GLB Animations (${WALLY_ANIMATION_NAMES.length})`}</Text>
+        <View className="flex-row items-center">
+          <Text className="text-sm font-bold text-foreground">Pixel-LED Animations (</Text>
+          <AnimatedNumber
+            className="text-sm font-bold text-foreground"
+            format={{ maximumFractionDigits: 0 }}
+            value={WALLY_PIXEL_ANIMATION_NAMES.length}
+          />
+          <Text className="text-sm font-bold text-foreground">)</Text>
+        </View>
         <View className="flex-row flex-wrap gap-2">
-          {WALLY_ANIMATION_NAMES.map((anim) => {
+          {WALLY_PIXEL_ANIMATION_NAMES.map((anim) => {
+            const isSelected = selectedAnim === anim
+            return (
+              <Button
+                key={anim}
+                onPress={() => handleSelectAnim(anim)}
+                size="sm"
+                variant={isSelected ? 'primary' : 'outline'}
+              >
+                <Button.Label>{formatAnimationLabel(anim)}</Button.Label>
+              </Button>
+            )
+          })}
+        </View>
+      </Card>
+
+      <Card className="gap-3 p-4">
+        <View className="flex-row items-center">
+          <Text className="text-sm font-bold text-foreground">Classic Animations (</Text>
+          <AnimatedNumber
+            className="text-sm font-bold text-foreground"
+            format={{ maximumFractionDigits: 0 }}
+            value={WALLY_LEGACY_ANIMATION_NAMES.length}
+          />
+          <Text className="text-sm font-bold text-foreground">)</Text>
+        </View>
+        <View className="flex-row flex-wrap gap-2">
+          {WALLY_LEGACY_ANIMATION_NAMES.map((anim) => {
             const isSelected = selectedAnim === anim
             return (
               <Button

@@ -3,9 +3,12 @@ import { useStore } from '@nanostores/react'
 import { useFocusEffect } from 'expo-router'
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
+import { Checkbox } from 'heroui-native/checkbox'
+import { Separator } from 'heroui-native/separator'
+import { Switch } from 'heroui-native/switch'
 import { useToast } from 'heroui-native/toast'
 import { useCallback, useEffect, useState } from 'react'
-import { Platform, Switch, Text, useWindowDimensions, View } from 'react-native'
+import { Platform, Pressable, Text, useWindowDimensions, View } from 'react-native'
 import { requestPinWidget, WidgetPreview } from 'react-native-android-widget'
 
 import { useCSSVariable } from 'uniwind'
@@ -19,13 +22,12 @@ import {
 } from '@/features/widget/widget-storage'
 import { WallyWidget } from '@/widgets/WallyWidget'
 
-const PREF_ITEMS: { key: keyof WidgetPrefs; label: string; description: string }[] = [
+const FIELD_CHECKBOX_ITEMS: { key: Exclude<keyof WidgetPrefs, 'privacyMode'>; label: string; description: string }[] = [
   { key: 'showPortfolio', label: 'Portfolio Balance', description: 'Show total Solana USD balance' },
   { key: 'showPnl', label: 'Unrealized PnL', description: 'Show open PnL gain or loss' },
   { key: 'showTrappedRent', label: 'Claim Rent Pill', description: 'Show reclaimable SOL shortcut' },
   { key: 'showPoolSafety', label: 'Pool Safety Badge', description: 'Show thin-pool exposure status' },
   { key: 'showMarketPulse', label: 'Market Pulse (F&G)', description: 'Show CoinGecko Fear & Greed' },
-  { key: 'privacyMode', label: 'Privacy Mode', description: 'Mask dollar and PnL amounts as $••••' },
 ]
 
 export function WidgetSettingsCard({ refreshKey }: { refreshKey?: string }) {
@@ -136,19 +138,41 @@ export function WidgetSettingsCard({ refreshKey }: { refreshKey?: string }) {
       </View>
 
       <View className="gap-3">
-        {PREF_ITEMS.map((item) => (
-          <View className="flex-row items-center justify-between gap-3" key={item.key}>
+        <Text className="text-xs font-bold uppercase tracking-wider text-muted">Visible Widget Fields</Text>
+        {FIELD_CHECKBOX_ITEMS.map((item) => (
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: widgetPrefs[item.key] }}
+            className="flex-row items-center justify-between gap-3 py-0.5"
+            key={item.key}
+            onPress={() => void handleTogglePref(item.key, !widgetPrefs[item.key])}
+          >
             <View className="flex-1">
               <Text className="text-sm font-semibold text-foreground">{item.label}</Text>
               <Text className="font-normal text-xs text-muted">{item.description}</Text>
             </View>
-            <Switch
+            <Checkbox
               accessibilityLabel={`Toggle ${item.label}`}
-              onValueChange={(nextValue) => void handleTogglePref(item.key, nextValue)}
-              value={widgetPrefs[item.key]}
+              isSelected={widgetPrefs[item.key]}
+              onSelectedChange={(nextValue) => void handleTogglePref(item.key, nextValue)}
+              variant="secondary"
             />
-          </View>
+          </Pressable>
         ))}
+
+        <Separator className="my-1" />
+
+        <View className="flex-row items-center justify-between gap-3">
+          <View className="flex-1">
+            <Text className="text-sm font-semibold text-foreground">Privacy Mode</Text>
+            <Text className="font-normal text-xs text-muted">Mask dollar and PnL amounts as $••••</Text>
+          </View>
+          <Switch
+            accessibilityLabel="Toggle Privacy Mode"
+            isSelected={widgetPrefs.privacyMode}
+            onSelectedChange={(nextValue) => void handleTogglePref('privacyMode', nextValue)}
+          />
+        </View>
       </View>
 
       <Button isDisabled={isPinning} onPress={() => void handlePinWidget()} size="md" variant="primary">

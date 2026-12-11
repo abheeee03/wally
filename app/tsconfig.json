@@ -3,7 +3,8 @@
   "compilerOptions": {
     "paths": {
       "@/*": ["./src/*"],
-      "@/assets/*": ["./assets/*"]
+      "@/assets/*": ["./assets/*"],
+      "number-flow-react-native": ["./node_modules/number-flow-react-native/lib/typescript/index.d.ts"]
     },
     "strict": true
   },

@@ -1,8 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { Chip } from 'heroui-native/chip'
+import { Spinner } from 'heroui-native/spinner'
 import { useMemo, useState } from 'react'
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
 
+import { AnimatedPercent, AnimatedTokenPrice, AnimatedUsd } from '@/components/animated-number'
 import { useCSSVariable } from 'uniwind'
 
 import { classifyTrenchMover } from '@/features/caretaker/insights-engine'
@@ -10,18 +12,6 @@ import type { TrendingPoolItem } from '@/services/proxy-client'
 
 type RadarFilter = 'safe' | 'all'
 type RadarSort = 'momentum' | 'liquidity'
-
-function formatCompactMoney(value: number): string {
-  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`
-  if (value >= 1_000) return `$${(value / 1_000).toFixed(1)}K`
-  return `$${value.toFixed(0)}`
-}
-
-function formatPrice(price: number): string {
-  if (price >= 1) return `$${price.toFixed(2)}`
-  if (price >= 0.01) return `$${price.toFixed(4)}`
-  return `$${price.toFixed(6)}`
-}
 
 export function InsightsRadarSection({
   pools,
@@ -126,7 +116,7 @@ export function InsightsRadarSection({
 
       {isLoading ? (
         <View className="flex-row items-center gap-3 p-4" style={[styles.card, cardSurface]}>
-          <ActivityIndicator color={tintColor} size="small" />
+          <Spinner color={tintColor} size="sm" />
           <Text className="font-normal text-sm text-neutral-500 dark:text-neutral-400">
             Scanning Solana movers via CoinGecko...
           </Text>
@@ -185,23 +175,39 @@ export function InsightsRadarSection({
                       <Chip.Label>{verdict.badge}</Chip.Label>
                     </Chip>
                   </View>
-                  <Text className="font-normal text-xs text-neutral-500 dark:text-neutral-400" numberOfLines={1}>
-                    {`${formatCompactMoney(pool.liquidityUsd)} liq · ${formatCompactMoney(pool.volume24hUsd)} 24h vol`}
-                  </Text>
+                  <View className="flex-row items-center">
+                    <AnimatedUsd
+                      className="font-normal text-xs text-neutral-500 dark:text-neutral-400"
+                      compact
+                      smallDecimals={0}
+                      suffix=" liq"
+                      value={pool.liquidityUsd}
+                    />
+                    <Text className="font-normal text-xs text-neutral-500 dark:text-neutral-400"> · </Text>
+                    <AnimatedUsd
+                      className="font-normal text-xs text-neutral-500 dark:text-neutral-400"
+                      compact
+                      smallDecimals={0}
+                      suffix=" 24h vol"
+                      value={pool.volume24hUsd}
+                    />
+                  </View>
                 </View>
 
                 <View className="items-end gap-0.5">
-                  <Text className="text-sm font-bold text-neutral-900 dark:text-white">
-                    {formatPrice(pool.priceUsd)}
-                  </Text>
-                  <Text
+                  <AnimatedTokenPrice
+                    className="text-sm font-bold text-neutral-900 dark:text-white"
+                    value={pool.priceUsd}
+                  />
+                  <AnimatedPercent
                     className="text-xs font-semibold"
+                    decimals={1}
+                    signed
                     style={{
                       color: isPositive ? (isDark ? '#34D399' : '#059669') : isDark ? '#FB7185' : '#E11D48',
                     }}
-                  >
-                    {`${isPositive ? '+' : ''}${pool.priceChange24h.toFixed(1)}%`}
-                  </Text>
+                    value={pool.priceChange24h}
+                  />
                 </View>
 
                 {pool.baseTokenMint ? (

@@ -266,10 +266,10 @@ describe('health-engine & mood-mapper', () => {
   it('maps moods, scanning state, and dialogue chips to wally.glb animations', () => {
     expect(
       resolveWallyAnimation({ mood: 'celebrating', healthScore: 100, isScanningOrLoading: true, activeChip: null }),
-    ).toBe('Wave')
+    ).toBe('Mixamo_Excited')
     expect(
       resolveWallyAnimation({ mood: 'happy', healthScore: 100, isScanningOrLoading: true, activeChip: null }),
-    ).toBe('Idle')
+    ).toBe('Wally_Idle')
     expect(
       resolveWallyAnimation({
         mood: 'happy',
@@ -277,22 +277,22 @@ describe('health-engine & mood-mapper', () => {
         isScanningOrLoading: true,
         activeChip: 'scan_rent',
       }),
-    ).toBe('Walk')
+    ).toBe('Mixamo_Nervously_Look_Around')
     expect(
       resolveWallyAnimation({ mood: 'worried', healthScore: 30, isScanningOrLoading: false, activeChip: null }),
-    ).toBe('Angry')
+    ).toBe('Mixamo_Hook_Punch')
     expect(
       resolveWallyAnimation({ mood: 'worried', healthScore: 55, isScanningOrLoading: false, activeChip: null }),
-    ).toBe('Sad')
+    ).toBe('Mixamo_Sad_Idle')
     expect(
       resolveWallyAnimation({ mood: 'alert', healthScore: 90, isScanningOrLoading: false, activeChip: null }),
-    ).toBe('Surprised')
+    ).toBe('Mixamo_Nervously_Look_Around')
     expect(
       resolveWallyAnimation({ mood: 'sleeping', healthScore: 100, isScanningOrLoading: false, activeChip: null }),
     ).toBe('Sleep')
     expect(
       resolveWallyAnimation({ mood: 'happy', healthScore: 100, isScanningOrLoading: false, activeChip: null }),
-    ).toBe('Happy')
+    ).toBe('Mixamo_Happy_Idle')
     expect(
       resolveWallyAnimation({
         mood: 'happy',
@@ -301,8 +301,10 @@ describe('health-engine & mood-mapper', () => {
         activeChip: 'scan_rent',
         hasRentClaimable: true,
       }),
-    ).toBe('Surprised')
-    expect(pickReactionAnimation(1)).toBe('Wave')
+    ).toBe('Mixamo_Excited')
+    expect(pickReactionAnimation(0)).toBe('Wally_Hello')
+    expect(pickReactionAnimation(1)).toBe('Idle')
+    expect(pickReactionAnimation(2)).toBe('Wally_Hello')
     expect(shouldShowMouth('Idle')).toBe(false)
     expect(shouldShowMouth('Sleep')).toBe(false)
     expect(shouldShowMouth('Happy')).toBe(true)

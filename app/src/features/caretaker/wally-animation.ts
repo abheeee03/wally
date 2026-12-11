@@ -1,7 +1,21 @@
 import type { DialogueChipKind, WallyMood } from '@/features/caretaker/types'
 import { WALLY_DIALOGUE } from '@/features/caretaker/wally-dialogue'
 
-export const WALLY_ANIMATION_NAMES = [
+export const WALLY_PIXEL_ANIMATION_NAMES = [
+  'Wally_Idle',
+  'Wally_Hello',
+  'Mixamo_Happy_Idle',
+  'Mixamo_Acknowledging',
+  'Mixamo_Excited',
+  'Mixamo_Breakdance_Ready',
+  'Mixamo_Silly_Dancing',
+  'Mixamo_Twist_Dance',
+  'Mixamo_Hook_Punch',
+  'Mixamo_Nervously_Look_Around',
+  'Mixamo_Sad_Idle',
+] as const
+
+export const WALLY_LEGACY_ANIMATION_NAMES = [
   'Idle',
   'Happy',
   'Surprised',
@@ -16,7 +30,22 @@ export const WALLY_ANIMATION_NAMES = [
   'Blink',
 ] as const
 
+export const WALLY_ANIMATION_NAMES = [
+  ...WALLY_LEGACY_ANIMATION_NAMES,
+  ...WALLY_PIXEL_ANIMATION_NAMES,
+] as const
+
 export type WallyAnimationName = (typeof WALLY_ANIMATION_NAMES)[number]
+
+const PIXEL_CLIP_PREFIXES = ['Mixamo_', 'Wally_'] as const
+
+export function isPixelClip(clipName: string): boolean {
+  return PIXEL_CLIP_PREFIXES.some((prefix) => clipName.startsWith(prefix))
+}
+
+export function formatAnimationLabel(name: WallyAnimationName): string {
+  return name.replace(/^(Mixamo_|Wally_)/, '').replace(/_/g, ' ')
+}
 
 export const EXPRESSIONS_WITH_MOUTH = new Set<WallyAnimationName>([
   'Happy',
@@ -65,42 +94,42 @@ export function resolveWallyAnimation(options: {
   const { mood, healthScore, isScanningOrLoading, activeChip, hasRentClaimable, isExtremeFear } = options
 
   if (mood === 'celebrating') {
-    return 'Wave'
+    return 'Mixamo_Excited'
   }
 
   if (isScanningOrLoading) {
-    return activeChip === 'scan_rent' ? 'Walk' : 'Idle'
+    return activeChip === 'scan_rent' ? 'Mixamo_Nervously_Look_Around' : 'Wally_Idle'
   }
 
   if (activeChip === 'scan_rent') {
-    return hasRentClaimable ? 'Surprised' : 'Wink'
+    return hasRentClaimable ? 'Mixamo_Excited' : 'Mixamo_Acknowledging'
   }
 
   if (activeChip === 'market_pulse') {
-    return isExtremeFear ? 'Surprised' : 'Idle'
+    return isExtremeFear ? 'Mixamo_Nervously_Look_Around' : 'Wally_Idle'
   }
 
   if (activeChip === 'check_health') {
-    if (healthScore < 40) return 'Angry'
-    if (healthScore < 60) return 'Sad'
-    return 'Happy'
+    if (healthScore < 40) return 'Mixamo_Hook_Punch'
+    if (healthScore < 60) return 'Mixamo_Sad_Idle'
+    return 'Mixamo_Happy_Idle'
   }
 
   switch (mood) {
     case 'worried':
-      return healthScore < 40 ? 'Angry' : 'Sad'
+      return healthScore < 40 ? 'Mixamo_Hook_Punch' : 'Mixamo_Sad_Idle'
     case 'alert':
-      return 'Surprised'
+      return 'Mixamo_Nervously_Look_Around'
     case 'sleeping':
       return 'Sleep'
     case 'happy':
-      return 'Happy'
+      return 'Mixamo_Happy_Idle'
     default:
-      return 'Idle'
+      return 'Wally_Idle'
   }
 }
 
 export function pickReactionAnimation(tapCount: number): WallyAnimationName {
-  const reactions: WallyAnimationName[] = ['Wink', 'Wave', 'Happy']
+  const reactions: WallyAnimationName[] = ['Wally_Hello', 'Idle']
   return reactions[Math.abs(tapCount) % reactions.length]!
 }

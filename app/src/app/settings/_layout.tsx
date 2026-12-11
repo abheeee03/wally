@@ -40,6 +40,20 @@ export default function SettingsLayout() {
           title: 'Cluster',
         }}
       />
+      <Stack.Screen
+        name="widget"
+        options={{
+          headerTitle: () => (
+            <ShellUiHeaderTitle
+              foregroundColor={foregroundColor}
+              icon="grid-outline"
+              tintColor={tintColor}
+              title="Widget Settings"
+            />
+          ),
+          title: 'Widget Settings',
+        }}
+      />
     </Stack>
   )
 }

@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { ChipAnimatedNumber } from '@/components/animated-number'
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
 import {
   useCryptoNews,
@@ -134,7 +135,10 @@ export default function InsightsScreen() {
               size="sm"
               variant="soft"
             >
-              <Chip.Label>{`F&G ${fearAndGreed.value}`}</Chip.Label>
+              <View className="flex-row items-center">
+                <Chip.Label>F&amp;G </Chip.Label>
+                <ChipAnimatedNumber format={{ maximumFractionDigits: 0 }} value={fearAndGreed.value} />
+              </View>
             </Chip>
           ) : null}
           <Pressable

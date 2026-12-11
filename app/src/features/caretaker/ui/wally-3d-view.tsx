@@ -2,13 +2,14 @@ import { useStore } from '@nanostores/react'
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl'
 import { Accelerometer } from 'expo-sensors'
 import { Chip } from 'heroui-native/chip'
+import { Spinner } from 'heroui-native/spinner'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import { useSharedValue } from 'react-native-reanimated'
 import * as THREE from 'three'
 
-import { loadWallyGlbModel } from '@/features/caretaker/lib/load-glb-model'
+import { loadWallyGlbModel, type LoadedWallyModel } from '@/features/caretaker/lib/load-glb-model'
 import type { WallyMood } from '@/features/caretaker/types'
 import {
   $arcUnlocked,
@@ -20,6 +21,8 @@ import {
   type WallySkinOption,
 } from '@/features/caretaker/wally-appearance'
 import {
+  formatAnimationLabel,
+  isPixelClip,
   shouldShowBattery,
   shouldShowCharger,
   shouldShowMouth,
@@ -42,6 +45,7 @@ const CROSSFADE_SECONDS = 0.4
 
 interface SkinMaterialTargets {
   eyes: THREE.MeshStandardMaterial[]
+  pxEyes: THREE.MeshStandardMaterial[]
   face: THREE.MeshStandardMaterial[]
   shell: THREE.MeshStandardMaterial[]
   trim: THREE.MeshStandardMaterial[]
@@ -76,10 +80,76 @@ function applyWallySkinToMaterials(skin: WallySkinOption, targets: SkinMaterialT
     mat.needsUpdate = true
   }
 
+  for (const mat of targets.pxEyes) {
+    mat.color.setHex(skin.eyesAndMouthNumber)
+    if (skin.eyesGlow) {
+      mat.emissive.setHex(skin.eyesAndMouthNumber)
+      mat.emissiveIntensity = 2.4
+    } else {
+      mat.emissive.setHex(0x000000)
+      mat.emissiveIntensity = 0
+    }
+    mat.needsUpdate = true
+  }
+
   for (const mat of targets.trim) {
     mat.color.setHex(skin.trimGlowNumber)
     mat.emissive.setHex(skin.trimGlowNumber)
     mat.needsUpdate = true
+  }
+}
+
+function resetFaceForClip(loaded: LoadedWallyModel, clipName: string) {
+  const usePixel = isPixelClip(clipName)
+
+  // Always restore Bot_Eyes_Pivot neutral glTF local transform (prevents Sleep drift)
+  if (loaded.eyesPivotNode) {
+    loaded.eyesPivotNode.position.set(0, 0.252, -0.009)
+    loaded.eyesPivotNode.quaternion.identity()
+    loaded.eyesPivotNode.scale.set(1, 1, 1)
+  }
+
+  if (loaded.pxFaceRootNode) {
+    loaded.pxFaceRootNode.quaternion.identity()
+    loaded.pxFaceRootNode.scale.set(1, 1, 1)
+    loaded.pxFaceRootNode.visible = usePixel
+  }
+
+  for (const node of [...loaded.pxEyeNodes, ...loaded.pxMouthNodes, ...loaded.pxTearNodes]) {
+    node.scale.set(0, 0, 0)
+    node.visible = false
+  }
+
+  const legacyScale = usePixel ? 0 : 1
+  if (loaded.eyeLeftNode) {
+    loaded.eyeLeftNode.scale.setScalar(legacyScale)
+    loaded.eyeLeftNode.visible = !usePixel
+  }
+  if (loaded.eyeRightNode) {
+    loaded.eyeRightNode.scale.setScalar(legacyScale)
+    loaded.eyeRightNode.visible = !usePixel
+  }
+  if (usePixel) {
+    if (loaded.mouthNode) {
+      loaded.mouthNode.scale.set(0, 0, 0)
+      loaded.mouthNode.visible = false
+    }
+    if (loaded.tearLeftNode) {
+      loaded.tearLeftNode.scale.set(0, 0, 0)
+      loaded.tearLeftNode.visible = false
+    }
+    if (loaded.tearRightNode) {
+      loaded.tearRightNode.scale.set(0, 0, 0)
+      loaded.tearRightNode.visible = false
+    }
+    if (loaded.batteryGroupNode) {
+      loaded.batteryGroupNode.scale.set(0, 0, 0)
+      loaded.batteryGroupNode.visible = false
+    }
+    if (loaded.chargerRootNode) {
+      loaded.chargerRootNode.scale.set(0, 0, 0)
+      loaded.chargerRootNode.visible = false
+    }
   }
 }
 
@@ -171,7 +241,7 @@ function Wally3DCanvas({
   const tintColor = useCSSVariable('--accent') as string
   const [isModelReady, setIsModelReady] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [activeClipLabel, setActiveClipLabel] = useState<string>(animationName)
+  const [activeClipLabel, setActiveClipLabel] = useState<string>(() => formatAnimationLabel(animationName))
 
   const baseAnimationRef = useRef<WallyAnimationName>(animationName)
   const prevBaseAnimationRef = useRef<WallyAnimationName>(animationName)
@@ -186,11 +256,12 @@ function Wally3DCanvas({
   const transparentBgRef = useRef<boolean>(transparentBackground)
   const cameraZRef = useRef<number>(cameraZ)
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
+  const loadedModelRef = useRef<LoadedWallyModel | null>(null)
   const mixerRef = useRef<THREE.AnimationMixer | null>(null)
   const actionsRef = useRef<Map<string, THREE.AnimationAction>>(new Map())
   const currentActionRef = useRef<THREE.AnimationAction | null>(null)
   const rimLightRef = useRef<THREE.DirectionalLight | null>(null)
-  const skinTargetsRef = useRef<SkinMaterialTargets>({ eyes: [], face: [], shell: [], trim: [] })
+  const skinTargetsRef = useRef<SkinMaterialTargets>({ eyes: [], pxEyes: [], face: [], shell: [], trim: [] })
   const skinIdRef = useRef<WallySkinId>(activeSkinId)
   const tiltTargetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
   const dragYawTarget = useSharedValue(0)
@@ -291,12 +362,20 @@ function Wally3DCanvas({
 
   function playClip(name: WallyAnimationName, loopOnce: boolean, fadeSeconds = CROSSFADE_SECONDS) {
     const actions = actionsRef.current
-    const nextAction = actions.get(name) ?? actions.get('Idle')
+    const fallbackName: WallyAnimationName | undefined =
+      name === 'Wally_Hello' ? 'Wave' : name === 'Wally_Idle' ? 'Idle' : undefined
+    const nextAction =
+      actions.get(name) ?? (fallbackName ? actions.get(fallbackName) : undefined) ?? actions.get('Idle')
     if (!nextAction) return
 
     const prevAction = currentActionRef.current
     if (prevAction === nextAction && !loopOnce) {
       return
+    }
+
+    const switchingPixel = isPixelClip(name) || isPixelClip(activeClipRef.current)
+    if (loadedModelRef.current && switchingPixel) {
+      resetFaceForClip(loadedModelRef.current, name)
     }
 
     nextAction.enabled = true
@@ -312,7 +391,13 @@ function Wally3DCanvas({
       nextAction.clampWhenFinished = false
     }
 
-    if (prevAction && prevAction !== nextAction) {
+    if (switchingPixel) {
+      // Avoid cross-fading stepped Px_Eyes_* / Px_Mouth_* scale tracks so LED swaps stay crisp
+      if (prevAction && prevAction !== nextAction) {
+        prevAction.stop()
+      }
+      nextAction.play()
+    } else if (prevAction && prevAction !== nextAction) {
       nextAction.play()
       prevAction.crossFadeTo(nextAction, fadeSeconds, false)
     } else {
@@ -321,7 +406,7 @@ function Wally3DCanvas({
 
     currentActionRef.current = nextAction
     activeClipRef.current = name
-    setActiveClipLabel(name)
+    setActiveClipLabel(formatAnimationLabel(name))
   }
 
   // Coordinate target animationName and one-shot reactions without racing Sleep -> WakeUp -> Idle
@@ -446,11 +531,13 @@ function Wally3DCanvas({
         return
       }
 
+      loadedModelRef.current = loaded
       scene.add(loaded.pivot)
 
       const shellMats = new Set<THREE.MeshStandardMaterial>()
       const faceMats = new Set<THREE.MeshStandardMaterial>()
       const eyeMats = new Set<THREE.MeshStandardMaterial>()
+      const pxEyeMats = new Set<THREE.MeshStandardMaterial>()
       const trimMats = new Set<THREE.MeshStandardMaterial>()
 
       loaded.gltf.scene.traverse((child) => {
@@ -476,6 +563,8 @@ function Wally3DCanvas({
             faceMats.add(mat)
           } else if (mat.name === 'Mat_Glow_Eyes') {
             eyeMats.add(mat)
+          } else if (mat.name === 'Mat_Px_LED_Cyan') {
+            pxEyeMats.add(mat)
           } else if (mat.name === 'Mat_Glow_Cyan') {
             trimMats.add(mat)
           }
@@ -484,6 +573,7 @@ function Wally3DCanvas({
 
       const targets: SkinMaterialTargets = {
         eyes: Array.from(eyeMats),
+        pxEyes: Array.from(pxEyeMats),
         face: Array.from(faceMats),
         shell: Array.from(shellMats),
         trim: Array.from(trimMats),
@@ -549,32 +639,11 @@ function Wally3DCanvas({
 
         mixer.update(delta)
 
-        // Smoothly gate mouth, tears, and pixelated "?" face based on active animation + overrides
+        // Smoothly gate mouth, tears, pixel-LED face, and "?" face based on active animation + overrides
         const activeName = activeClipRef.current
+        const usePixelFace = isPixelClip(activeName)
         const wantQuestionFace = questionFaceRef.current
-        const wantMouth = wantQuestionFace
-          ? 0
-          : mouthOverrideRef.current === 'show'
-            ? 1
-            : mouthOverrideRef.current === 'hide'
-              ? 0
-              : shouldShowMouth(activeName)
-                ? 1
-                : 0
-        const wantTears = wantQuestionFace
-          ? 0
-          : tearsOverrideRef.current === 'show'
-            ? 1
-            : tearsOverrideRef.current === 'hide'
-              ? 0
-              : shouldShowTears(activeName)
-                ? 1
-                : 0
-
-        const smoothRate = Math.min(1, delta * 10)
         const fastRate = Math.min(1, delta * 16)
-        mouthScaleFactor += (wantMouth - mouthScaleFactor) * (wantQuestionFace ? fastRate : smoothRate)
-        tearScaleFactor += (wantTears - tearScaleFactor) * (wantQuestionFace ? fastRate : smoothRate)
         questionScaleFactor += ((wantQuestionFace ? 1 : 0) - questionScaleFactor) * fastRate
 
         if (loaded.questionFaceNode) {
@@ -588,59 +657,115 @@ function Wally3DCanvas({
           }
         }
 
-        if (loaded.mouthNode) {
-          loaded.mouthNode.scale.setScalar(mouthScaleFactor)
-          loaded.mouthNode.visible = !wantQuestionFace && mouthScaleFactor > 0.015
-        }
-        if (loaded.tearLeftNode) {
-          if (wantTears === 0 || tearScaleFactor < 0.99) {
-            loaded.tearLeftNode.scale.set(tearScaleFactor, tearScaleFactor * 0.92, tearScaleFactor)
+        if (usePixelFace) {
+          // Pixel-LED clips drive Px_Eyes_*, Px_Mouth_*, Px_Tears_* via STEP scale keyframes
+          if (loaded.pxFaceRootNode) {
+            loaded.pxFaceRootNode.visible = !wantQuestionFace
           }
-          loaded.tearLeftNode.visible = !wantQuestionFace && tearScaleFactor > 0.015
-        }
-        if (loaded.tearRightNode) {
-          if (wantTears === 0 || tearScaleFactor < 0.99) {
-            loaded.tearRightNode.scale.set(tearScaleFactor, tearScaleFactor * 1.06, tearScaleFactor)
+          for (const node of loaded.pxEyeNodes) {
+            node.visible = !wantQuestionFace && node.scale.x > 0.5
           }
-          loaded.tearRightNode.visible = !wantQuestionFace && tearScaleFactor > 0.015
-        }
+          for (const node of loaded.pxMouthNodes) {
+            node.visible = !wantQuestionFace && mouthOverrideRef.current !== 'hide' && node.scale.x > 0.5
+          }
+          for (const node of loaded.pxTearNodes) {
+            node.visible = !wantQuestionFace && tearsOverrideRef.current !== 'hide' && node.scale.x > 0.5
+          }
 
-        // Gate Sleep/WakeUp battery & charger visibility cleanly so 0.001 keyframes never leave specks
-        const showBattery = !wantQuestionFace && shouldShowBattery(activeName)
-        const showCharger = !wantQuestionFace && shouldShowCharger(activeName)
-        if (loaded.batteryGroupNode) {
-          loaded.batteryGroupNode.visible = showBattery && loaded.batteryGroupNode.scale.x > 0.02
-          if (!showBattery) {
-            loaded.batteryGroupNode.scale.setScalar(0)
+          // Keep legacy face meshes, battery, and charger hidden during pixel clips
+          if (loaded.eyeLeftNode) loaded.eyeLeftNode.visible = false
+          if (loaded.eyeRightNode) loaded.eyeRightNode.visible = false
+          if (loaded.mouthNode) loaded.mouthNode.visible = false
+          if (loaded.tearLeftNode) loaded.tearLeftNode.visible = false
+          if (loaded.tearRightNode) loaded.tearRightNode.visible = false
+          if (loaded.batteryGroupNode) loaded.batteryGroupNode.visible = false
+          for (const barNode of loaded.batteryBarNodes) barNode.visible = false
+          if (loaded.chargerRootNode) loaded.chargerRootNode.visible = false
+          if (loaded.chargerPlugNode) loaded.chargerPlugNode.visible = false
+          if (loaded.cableNode) loaded.cableNode.visible = false
+        } else {
+          if (loaded.pxFaceRootNode) loaded.pxFaceRootNode.visible = false
+          for (const node of loaded.pxEyeNodes) node.visible = false
+          for (const node of loaded.pxMouthNodes) node.visible = false
+          for (const node of loaded.pxTearNodes) node.visible = false
+
+          const wantMouth = wantQuestionFace
+            ? 0
+            : mouthOverrideRef.current === 'show'
+              ? 1
+              : mouthOverrideRef.current === 'hide'
+                ? 0
+                : shouldShowMouth(activeName)
+                  ? 1
+                  : 0
+          const wantTears = wantQuestionFace
+            ? 0
+            : tearsOverrideRef.current === 'show'
+              ? 1
+              : tearsOverrideRef.current === 'hide'
+                ? 0
+                : shouldShowTears(activeName)
+                  ? 1
+                  : 0
+
+          const smoothRate = Math.min(1, delta * 10)
+          mouthScaleFactor += (wantMouth - mouthScaleFactor) * (wantQuestionFace ? fastRate : smoothRate)
+          tearScaleFactor += (wantTears - tearScaleFactor) * (wantQuestionFace ? fastRate : smoothRate)
+
+          if (loaded.mouthNode) {
+            loaded.mouthNode.scale.setScalar(mouthScaleFactor)
+            loaded.mouthNode.visible = !wantQuestionFace && mouthScaleFactor > 0.015
           }
-        }
-        for (const barNode of loaded.batteryBarNodes) {
-          barNode.visible = showBattery && barNode.scale.x > 0.02
-        }
-        if (loaded.chargerRootNode) {
-          loaded.chargerRootNode.visible = showCharger && loaded.chargerRootNode.scale.x > 0.02
-          if (!showCharger) {
-            loaded.chargerRootNode.scale.setScalar(0)
+          if (loaded.tearLeftNode) {
+            if (wantTears === 0 || tearScaleFactor < 0.99) {
+              loaded.tearLeftNode.scale.set(tearScaleFactor, tearScaleFactor * 0.92, tearScaleFactor)
+            }
+            loaded.tearLeftNode.visible = !wantQuestionFace && tearScaleFactor > 0.015
           }
-        }
-        if (loaded.chargerPlugNode) {
-          loaded.chargerPlugNode.visible = showCharger && loaded.chargerPlugNode.scale.x > 0.02
-        }
-        if (loaded.cableNode) {
-          loaded.cableNode.visible = showCharger && loaded.cableNode.scale.x > 0.02
-        }
-        if (loaded.eyeLeftNode) {
-          const hideForSleep = showBattery && loaded.eyeLeftNode.scale.x < 0.02
-          loaded.eyeLeftNode.visible = !wantQuestionFace && !hideForSleep
-          if (!showBattery && !wantQuestionFace && loaded.eyeLeftNode.scale.x < 0.02) {
-            loaded.eyeLeftNode.scale.set(1, 1, 1)
+          if (loaded.tearRightNode) {
+            if (wantTears === 0 || tearScaleFactor < 0.99) {
+              loaded.tearRightNode.scale.set(tearScaleFactor, tearScaleFactor * 1.06, tearScaleFactor)
+            }
+            loaded.tearRightNode.visible = !wantQuestionFace && tearScaleFactor > 0.015
           }
-        }
-        if (loaded.eyeRightNode) {
-          const hideForSleep = showBattery && loaded.eyeRightNode.scale.x < 0.02
-          loaded.eyeRightNode.visible = !wantQuestionFace && !hideForSleep
-          if (!showBattery && !wantQuestionFace && loaded.eyeRightNode.scale.x < 0.02) {
-            loaded.eyeRightNode.scale.set(1, 1, 1)
+
+          // Gate Sleep/WakeUp battery & charger visibility cleanly so 0.001 keyframes never leave specks
+          const showBattery = !wantQuestionFace && shouldShowBattery(activeName)
+          const showCharger = !wantQuestionFace && shouldShowCharger(activeName)
+          if (loaded.batteryGroupNode) {
+            loaded.batteryGroupNode.visible = showBattery && loaded.batteryGroupNode.scale.x > 0.02
+            if (!showBattery) {
+              loaded.batteryGroupNode.scale.setScalar(0)
+            }
+          }
+          for (const barNode of loaded.batteryBarNodes) {
+            barNode.visible = showBattery && barNode.scale.x > 0.02
+          }
+          if (loaded.chargerRootNode) {
+            loaded.chargerRootNode.visible = showCharger && loaded.chargerRootNode.scale.x > 0.02
+            if (!showCharger) {
+              loaded.chargerRootNode.scale.setScalar(0)
+            }
+          }
+          if (loaded.chargerPlugNode) {
+            loaded.chargerPlugNode.visible = showCharger && loaded.chargerPlugNode.scale.x > 0.02
+          }
+          if (loaded.cableNode) {
+            loaded.cableNode.visible = showCharger && loaded.cableNode.scale.x > 0.02
+          }
+          if (loaded.eyeLeftNode) {
+            const hideForSleep = showBattery && loaded.eyeLeftNode.scale.x < 0.02
+            loaded.eyeLeftNode.visible = !wantQuestionFace && !hideForSleep
+            if (!showBattery && !wantQuestionFace && loaded.eyeLeftNode.scale.x < 0.02) {
+              loaded.eyeLeftNode.scale.set(1, 1, 1)
+            }
+          }
+          if (loaded.eyeRightNode) {
+            const hideForSleep = showBattery && loaded.eyeRightNode.scale.x < 0.02
+            loaded.eyeRightNode.visible = !wantQuestionFace && !hideForSleep
+            if (!showBattery && !wantQuestionFace && loaded.eyeRightNode.scale.x < 0.02) {
+              loaded.eyeRightNode.scale.set(1, 1, 1)
+            }
           }
         }
 
@@ -711,7 +836,7 @@ function Wally3DCanvas({
             gap: 8,
           }}
         >
-          <ActivityIndicator color={tintColor} size="large" />
+          <Spinner color={tintColor} size="lg" />
           <Text className="font-normal text-xs text-muted">Waking Wally 3D...</Text>
         </View>
       ) : null}

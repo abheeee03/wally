@@ -2,9 +2,11 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
 import { Chip } from 'heroui-native/chip'
+import { Spinner } from 'heroui-native/spinner'
 import type { ComponentProps } from 'react'
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 
+import { ChipAnimatedNumber } from '@/components/animated-number'
 import type { CaretakerMoodResult, WallyMood } from '@/features/caretaker/types'
 import { BellIconAlerted, Refresh } from '@/components/icons/other-icons'
 import { useCSSVariable } from 'uniwind'
@@ -91,7 +93,10 @@ export function CaretakerMoodCard({
         </View>
         <View className="flex-row items-center gap-2">
           <Chip color={healthScore >= 60 ? 'success' : 'danger'} size="sm" variant="soft">
-            {`Score ${healthScore}/100`}
+            <View className="flex-row items-center">
+              <Chip.Label>Score </Chip.Label>
+              <ChipAnimatedNumber format={{ maximumFractionDigits: 0 }} suffix="/100" value={healthScore} />
+            </View>
           </Chip>
           {onRefresh ? (
             <Pressable
@@ -101,11 +106,7 @@ export function CaretakerMoodCard({
               disabled={isLoading}
               onPress={onRefresh}
             >
-              {isLoading ? (
-                <ActivityIndicator color={tintColor} size="small" />
-              ) : (
-                <Refresh color={tintColor} size={18} />
-              )}
+              {isLoading ? <Spinner color={tintColor} size="sm" /> : <Refresh color={tintColor} size={18} />}
             </Pressable>
           ) : null}
         </View>

@@ -18,7 +18,13 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { CustomizeIcon } from '@/components/icons/customize'
+import {
+  AnimatedNumber,
+  AnimatedPercent,
+  AnimatedSol,
+  AnimatedUsd,
+  ChipAnimatedNumber,
+} from '@/components/animated-number'
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
 import { getBriefSignalSummary, pickWallyBriefReadout } from '@/features/caretaker/brief-me'
 import { $briefIndex, $latestBriefReadout, setLatestBriefReadout } from '@/features/caretaker/brief-me-store'
@@ -43,7 +49,6 @@ import { buildOpenedSnapshot } from '@/features/notifications/diff-engine'
 import { syncDailyCheckInSchedule } from '@/features/notifications/notification-service'
 import { maybePromptGuardAfterWin } from '@/features/notifications/use-notification-lifecycle'
 import type { DialogueChipKind, WallyMood } from '@/features/caretaker/types'
-import { CryptoNewsSection } from '@/features/caretaker/ui/crypto-news-section'
 import { DialogueChips } from '@/features/caretaker/ui/dialogue-chips'
 import { QuickActionTray } from '@/features/caretaker/ui/quick-action-tray'
 import { TrendingPoolsSection } from '@/features/caretaker/ui/trending-pools-section'
@@ -66,13 +71,22 @@ import { syncWallyWidgetData } from '@/features/widget/sync-widget'
 
 type IoniconName = ComponentProps<typeof Ionicons>['name']
 
+type OverviewMetricValue =
+  | { kind: 'text'; text: string }
+  | { kind: 'compactUsd'; value: number }
+  | { kind: 'sol'; value: number; decimals: number }
+  | { kind: 'percent'; value: number }
+  | { kind: 'integer'; value: number }
+
+type OverviewMetricUnit = { kind: 'text'; text: string } | { kind: 'signedCompactUsd'; value: number }
+
 interface OverviewMetricItem {
   key: string
   title: string
   icon: IoniconName
   iconColor: string
-  value: string
-  unit?: string
+  valueSpec: OverviewMetricValue
+  unitSpec?: OverviewMetricUnit
   unitColor?: string
   isLoading?: boolean
   onPress?: () => void
@@ -127,8 +141,52 @@ function OverviewBoxSkeleton({ isDark }: { isDark: boolean }) {
   )
 }
 
+function OverviewMetricValueView({ spec }: { spec: OverviewMetricValue }) {
+  const className = 'text-2xl font-bold text-neutral-900 dark:text-white'
+  switch (spec.kind) {
+    case 'text':
+      return (
+        <Text className="text-2xl font-bold leading-none text-neutral-900 dark:text-white" numberOfLines={1}>
+          {spec.text}
+        </Text>
+      )
+    case 'compactUsd':
+      return <AnimatedUsd className={className} compact thresholdK={10_000} value={spec.value} />
+    case 'sol':
+      return <AnimatedSol className={className} decimals={spec.decimals} suffix="" value={spec.value} />
+    case 'percent':
+      return <AnimatedPercent className={className} decimals={0} value={spec.value} />
+    case 'integer':
+      return <AnimatedNumber className={className} format={{ maximumFractionDigits: 0 }} value={spec.value} />
+  }
+}
+
+function OverviewMetricUnitView({ spec, color }: { spec: OverviewMetricUnit; color: string }) {
+  if (spec.kind === 'text') {
+    return (
+      <Text className="pb-0.5 text-xs font-semibold" numberOfLines={1} style={{ color }}>
+        {spec.text}
+      </Text>
+    )
+  }
+
+  return (
+    <View className="pb-0.5">
+      <AnimatedUsd
+        className="text-xs font-semibold"
+        compact
+        signed
+        style={{ color }}
+        thresholdK={1_000}
+        value={spec.value}
+      />
+    </View>
+  )
+}
+
 function OverviewMetricBox({ isDark, item }: { isDark: boolean; item: OverviewMetricItem }) {
   const [primaryColor, borderColor] = useCSSVariable(['--surface', '--border']) as [string, string]
+  const unitColor = item.unitColor ?? (isDark ? '#A1A1AA' : '#64748B')
   return (
     <Pressable
       accessibilityRole={item.onPress ? 'button' : 'summary'}
@@ -138,7 +196,7 @@ function OverviewMetricBox({ isDark, item }: { isDark: boolean; item: OverviewMe
         styles.overviewBox,
         {
           backgroundColor: primaryColor,
-          borderColor,
+          borderColor: isDark ? borderColor : '#FFFFFF',
           minHeight: 84,
         },
       ]}
@@ -152,18 +210,8 @@ function OverviewMetricBox({ isDark, item }: { isDark: boolean; item: OverviewMe
         <View className="mt-2.5 flex-row items-center gap-2">
           <Ionicons color={item.iconColor} name={item.icon} size={20} />
           <View className="flex-1 flex-row items-end gap-1">
-            <Text className="text-2xl font-bold leading-none text-neutral-900 dark:text-white" numberOfLines={1}>
-              {item.value}
-            </Text>
-            {item.unit ? (
-              <Text
-                className="pb-0.5 text-xs font-semibold"
-                numberOfLines={1}
-                style={{ color: item.unitColor ?? (isDark ? '#A1A1AA' : '#64748B') }}
-              >
-                {item.unit}
-              </Text>
-            ) : null}
+            <OverviewMetricValueView spec={item.valueSpec} />
+            {item.unitSpec ? <OverviewMetricUnitView color={unitColor} spec={item.unitSpec} /> : null}
           </View>
         </View>
       )}
@@ -184,12 +232,11 @@ export function CompanionDashboard({
   const insets = useSafeAreaInsets()
   const { theme } = useUniwind()
   const isDark = theme === 'dark'
-  const [pageBgColor, primaryColor, borderColor, tintColor] = useCSSVariable([
-    '--background',
-    '--surface',
-    '--border',
-    '--accent',
-  ]) as [string, string, string, string]
+  const [pageBgColor, primaryColor, borderColor] = useCSSVariable(['--background', '--surface', '--border']) as [
+    string,
+    string,
+    string,
+  ]
   const { toast } = useToast()
   const { playTapSound, playCelebrateSound, playChirpSound } = useWallyAudio()
 
@@ -211,6 +258,7 @@ export function CompanionDashboard({
   const [sleepDoneForKey, setSleepDoneForKey] = useState<string | null>(null)
   const [wakeDoneForKey, setWakeDoneForKey] = useState<string | null>(null)
   const [stateCycleTick, setStateCycleTick] = useState(0)
+  const [headlineShownForKey, setHeadlineShownForKey] = useState<string | null>(null)
   const briefNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const wiggleRotate = useSharedValue(0)
@@ -305,6 +353,15 @@ export function CompanionDashboard({
     return () => clearTimeout(timer)
   }, [wakeStartedNonce, sleepKey])
 
+  // Show "Hey <name>" first when waking up, then transition smoothly to market/caretaker headline
+  useEffect(() => {
+    if (isSleepingPhase) return
+    const timer = setTimeout(() => {
+      setHeadlineShownForKey(sleepKey)
+    }, 1850)
+    return () => clearTimeout(timer)
+  }, [isSleepingPhase, sleepKey])
+
   // Alternate between the resolved wallet state expression and wide-open Idle on a steady cycle
   useEffect(() => {
     if (isSleepingPhase || !hasFinishedWakeTransition || !isInitialDataReady) return
@@ -349,7 +406,7 @@ export function CompanionDashboard({
 
     if (isCelebrating) {
       return {
-        name: 'Wave',
+        name: 'Mixamo_Excited',
         nonce: `cel:${readAddress ?? 'anon'}:${refreshEpoch}`,
       }
     }
@@ -364,7 +421,9 @@ export function CompanionDashboard({
       isExtremeFear: (marketPulseQuery.data?.fearAndGreed.value ?? 50) <= 25,
     })
 
-    if (stateAnim === 'Idle' || stateAnim === 'Sleep') return null
+    if (stateAnim === 'Idle' || stateAnim === 'Wally_Idle' || stateAnim === 'Sleep') {
+      return null
+    }
     return {
       name: stateAnim,
       nonce: `state:${readAddress ?? 'anon'}:${refreshEpoch}:${stateAnim}:${stateCycleTick}`,
@@ -434,7 +493,7 @@ export function CompanionDashboard({
     const nextCount = (tapState?.count ?? 0) + 1
     setTapState({
       count: nextCount,
-      trigger: { name: 'Walk', nonce: nextCount },
+      trigger: { name: 'Mixamo_Nervously_Look_Around', nonce: nextCount },
     })
     setWiggleNonce((n) => n + 1)
     triggerChipHaptic()
@@ -643,34 +702,25 @@ export function CompanionDashboard({
     [evaluation, marketPulseQuery.data, newsQuery.data?.articles],
   )
 
-  const { headline: wallyTalkHeadline, subtext: wallyTalkSubline } = useMemo(() => {
+  const wallyTalkHeadline = useMemo(() => {
     if (!isInitialDataReady) {
-      return { headline: 'Checking your wallet...', subtext: null as string | null }
+      return 'Checking your wallet...'
     }
 
     if (isBriefScanning && latestBriefReadout) {
-      return {
-        headline: latestBriefReadout.heroHeadline,
-        subtext: latestBriefReadout.heroSubtext,
-      }
+      return latestBriefReadout.heroHeadline
     }
 
     if (showQuickActions) {
-      return {
-        headline: 'What you wana do mate?',
-        subtext: null as string | null,
-      }
+      return 'What you wana do mate?'
     }
 
     if (latestBriefReadout) {
-      return {
-        headline: latestBriefReadout.heroHeadline,
-        subtext: latestBriefReadout.heroSubtext,
-      }
+      return latestBriefReadout.heroHeadline
     }
 
     if (moodResult.mood === 'celebrating') {
-      return pickWallyLine(WALLY_DIALOGUE.celebrating, { sol: reclaimableSol.toFixed(3) }, refreshEpoch)
+      return pickWallyLine(WALLY_DIALOGUE.celebrating, { sol: reclaimableSol.toFixed(3) }, refreshEpoch).headline
     }
 
     const thinToken = evaluation.thinLiquidityHoldings[0]
@@ -679,13 +729,14 @@ export function CompanionDashboard({
         WALLY_DIALOGUE.risk.thinLiquidity,
         { symbol: thinToken.symbol, liq: formatCompactUsd(thinToken.liquidityUsd) },
         refreshEpoch,
-      )
+      ).headline
     }
 
     const concentrated = evaluation.concentratedHoldings[0]
     if (concentrated && totalUsd > 0) {
       const pct = Math.round((concentrated.valueUsd / totalUsd) * 100)
       return pickWallyLine(WALLY_DIALOGUE.risk.highConcentration, { symbol: concentrated.symbol, pct }, refreshEpoch)
+        .headline
     }
 
     if (evaluation.flags.some((f) => f.code === 'HEAVY_DRAWDOWN')) {
@@ -693,7 +744,7 @@ export function CompanionDashboard({
         WALLY_DIALOGUE.risk.heavyDrawdown,
         { drawdown: formatCompactUsd(Math.abs(unrealizedPnl)) },
         refreshEpoch,
-      )
+      ).headline
     }
 
     if (emptyCount > 0) {
@@ -701,19 +752,19 @@ export function CompanionDashboard({
         WALLY_DIALOGUE.rent.found,
         { count: emptyCount, sol: reclaimableSol.toFixed(3) },
         refreshEpoch,
-      )
+      ).headline
     }
 
     if (moodResult.mood === 'sleeping') {
-      return pickWallyLine(WALLY_DIALOGUE.sleeping, {}, refreshEpoch)
+      return pickWallyLine(WALLY_DIALOGUE.sleeping, {}, refreshEpoch).headline
     }
 
     if (fearAndGreed && evaluation.flags.some((f) => f.code === 'MARKET_VOLATILITY')) {
       const band = getFearGreedBand(fearAndGreed.value)
-      return pickWallyLine(WALLY_DIALOGUE.market[band], { fg: fearAndGreed.value }, refreshEpoch)
+      return pickWallyLine(WALLY_DIALOGUE.market[band], { fg: fearAndGreed.value }, refreshEpoch).headline
     }
 
-    return pickWallyLine(WALLY_DIALOGUE.healthy, { score: evaluation.score }, refreshEpoch)
+    return pickWallyLine(WALLY_DIALOGUE.healthy, { score: evaluation.score }, refreshEpoch).headline
   }, [
     isInitialDataReady,
     isBriefScanning,
@@ -744,8 +795,9 @@ export function CompanionDashboard({
       title: 'Portfolio (PnL)',
       icon: 'pie-chart',
       iconColor: '#2563EB',
-      value: readAddress && walletSummaryQuery.data ? formatCompactUsd(totalUsd) : '—',
-      unit: readAddress && walletSummaryQuery.data ? formatSignedUsd(unrealizedPnl) : undefined,
+      valueSpec:
+        readAddress && walletSummaryQuery.data ? { kind: 'compactUsd', value: totalUsd } : { kind: 'text', text: '—' },
+      unitSpec: readAddress && walletSummaryQuery.data ? { kind: 'signedCompactUsd', value: unrealizedPnl } : undefined,
       unitColor: unrealizedPnl >= 0 ? (isDark ? '#34D399' : '#059669') : isDark ? '#FB7185' : '#E11D48',
       isLoading: isOverviewPortfolioLoading,
       onPress: () => router.push('./portfolio'),
@@ -755,8 +807,11 @@ export function CompanionDashboard({
       title: 'Trapped Rent',
       icon: 'flame',
       iconColor: '#F59E0B',
-      value: connectedAddress && rentScanQuery.data ? reclaimableSol.toFixed(3) : '—',
-      unit: 'SOL',
+      valueSpec:
+        connectedAddress && rentScanQuery.data
+          ? { kind: 'sol', value: reclaimableSol, decimals: 3 }
+          : { kind: 'text', text: '—' },
+      unitSpec: { kind: 'text', text: 'SOL' },
       isLoading: isOverviewRentLoading,
       onPress: () => router.push('./reclaim'),
     },
@@ -765,8 +820,8 @@ export function CompanionDashboard({
       title: 'Pool Safety',
       icon: 'shield-checkmark',
       iconColor: poolSafetyPct !== null && poolSafetyPct < 80 ? '#EF4444' : '#10B981',
-      value: poolSafetyPct !== null ? `${poolSafetyPct}%` : '—',
-      unit: poolSafetyPct !== null ? (poolSafetyPct >= 80 ? 'Safe' : 'Risk') : undefined,
+      valueSpec: poolSafetyPct !== null ? { kind: 'percent', value: poolSafetyPct } : { kind: 'text', text: '—' },
+      unitSpec: poolSafetyPct !== null ? { kind: 'text', text: poolSafetyPct >= 80 ? 'Safe' : 'Risk' } : undefined,
       unitColor:
         poolSafetyPct !== null && poolSafetyPct < 80
           ? isDark
@@ -783,14 +838,16 @@ export function CompanionDashboard({
       title: 'Market Pulse',
       icon: 'pulse',
       iconColor: '#EF4444',
-      value: fearAndGreed ? `${fearAndGreed.value}` : '—',
-      unit: fearAndGreed ? shortenSentimentLabel(fearAndGreed.label) : 'F&G',
+      valueSpec: fearAndGreed ? { kind: 'integer', value: fearAndGreed.value } : { kind: 'text', text: '—' },
+      unitSpec: { kind: 'text', text: fearAndGreed ? shortenSentimentLabel(fearAndGreed.label) : 'F&G' },
       isLoading: isOverviewPulseLoading,
       onPress: handleRefreshAll,
     },
   ]
 
-  const isInstantHeroSwap = showQuickActions || isBriefScanning || Boolean(latestBriefReadout)
+  const isHeroHeadlinePhase =
+    !isSleepingPhase &&
+    (headlineShownForKey === sleepKey || showQuickActions || isBriefScanning || Boolean(latestBriefReadout))
   const skyMood =
     !account && !isDemoEnabled
       ? 'sleeping'
@@ -801,7 +858,7 @@ export function CompanionDashboard({
           : latestBriefReadout && !showQuickActions
             ? latestBriefReadout.wallyMood
             : moodResult.mood
-  const targetAnimation: WallyAnimationName = isSleepingPhase ? 'Sleep' : 'Idle'
+  const targetAnimation: WallyAnimationName = isSleepingPhase ? 'Sleep' : 'Wally_Idle'
 
   // pageBgColor comes from useCSSVariable('--background') above
 
@@ -815,56 +872,28 @@ export function CompanionDashboard({
       <View className="relative pb-6" style={{ paddingTop: insets.top + 16 }}>
         <SkyGradientBackdrop isDark={isDark} />
 
-        {/* Top-right floating Customize button */}
-        <Pressable
-          accessibilityLabel="Customize Wally appearance"
-          accessibilityRole="button"
-          className="absolute right-4 z-10 flex-row items-center gap-1.5 rounded-full border px-3 py-1.5"
-          onPress={() => {
-            triggerChipHaptic()
-            router.push('/customize')
-          }}
-          style={{
-            backgroundColor: isDark ? 'rgba(35,35,37,0.85)' : 'rgba(255,255,255,0.88)',
-            borderColor,
-            top: insets.top + 12,
-          }}
-        >
-          <CustomizeIcon color={tintColor} size={16} />
-          <Text className="text-xs font-bold" style={{ color: isDark ? '#FAFAFA' : '#111827' }}>
-            Customize
-          </Text>
-        </Pressable>
-
-        {/* Top Wally Talks greeting — animated Zzz while sleeping, then staggered dialogue once API data loads */}
+        {/* Top Wally Talks greeting — first Hey <name>, then animates to market/caretaker headline */}
         {isSleepingPhase ? (
           <AnimatedZzzText isDark={isDark} />
         ) : (
-          <View className="items-center justify-center px-6 pt-4" style={{ minHeight: 92 }}>
-            <StaggeredTopLine
-              className="text-base font-semibold"
-              delayMs={150}
-              style={{ color: isDark ? '#BAE6FD' : '#334155' }}
-              text={wallyGreeting}
-              triggerKey={`greet:${readAddress ?? 'anon'}:${refreshEpoch}:${wakeStartedNonce ?? '0'}`}
-            />
-            <StaggeredTopLine
-              className="mt-1 text-center text-2xl font-extrabold tracking-tight"
-              delayMs={isInstantHeroSwap ? 40 : 650}
-              style={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
-              text={wallyTalkHeadline}
-              triggerKey={`head:${readAddress ?? 'anon'}:${refreshEpoch}:${wallyTalkHeadline}`}
-            />
-            {wallyTalkSubline ? (
+          <View className="items-center justify-center px-6 pt-4" style={{ minHeight: 80 }}>
+            {!isHeroHeadlinePhase ? (
               <StaggeredTopLine
-                className="mt-1 text-center text-xs font-medium"
-                delayMs={isInstantHeroSwap ? 160 : 1150}
-                numberOfLines={2}
-                style={{ color: isDark ? '#94A3B8' : '#475569' }}
-                text={wallyTalkSubline}
-                triggerKey={`sub:${readAddress ?? 'anon'}:${refreshEpoch}:${wallyTalkSubline}`}
+                className="text-center text-2xl font-extrabold tracking-tight"
+                delayMs={120}
+                style={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
+                text={wallyGreeting}
+                triggerKey={`greet:${readAddress ?? 'anon'}:${refreshEpoch}:${wakeStartedNonce ?? '0'}`}
               />
-            ) : null}
+            ) : (
+              <StaggeredTopLine
+                className="text-center text-2xl font-extrabold tracking-tight"
+                delayMs={40}
+                style={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
+                text={wallyTalkHeadline}
+                triggerKey={`head:${readAddress ?? 'anon'}:${refreshEpoch}:${wallyTalkHeadline}`}
+              />
+            )}
           </View>
         )}
 
@@ -897,15 +926,13 @@ export function CompanionDashboard({
         ) : null}
 
         {/* Overview 2x2 boxes */}
-        <View className="mt-2 px-4" style={{ gap: 14 }}>
-          <Text className="text-2xl font-bold text-neutral-900 dark:text-white">Overview</Text>
-
-          <View className="flex-row" style={{ gap: 12 }}>
+        <View className="mt-2 px-4" style={{ gap: 8 }}>
+          <View className="flex-row" style={{ gap: 8 }}>
             <OverviewMetricBox isDark={isDark} item={overviewItems[0]!} />
             <OverviewMetricBox isDark={isDark} item={overviewItems[1]!} />
           </View>
 
-          <View className="flex-row" style={{ gap: 12 }}>
+          <View className="flex-row" style={{ gap: 8 }}>
             <OverviewMetricBox isDark={isDark} item={overviewItems[2]!} />
             <OverviewMetricBox isDark={isDark} item={overviewItems[3]!} />
           </View>
@@ -923,7 +950,10 @@ export function CompanionDashboard({
           <View className="flex-row items-center justify-between">
             <Text className="text-xl font-bold text-neutral-900 dark:text-white">Caretaker Actions</Text>
             <Chip color={evaluation.score >= 60 ? 'success' : 'danger'} size="sm" variant="soft">
-              {`Health ${evaluation.score}/100`}
+              <View className="flex-row items-center">
+                <Chip.Label>Health </Chip.Label>
+                <ChipAnimatedNumber format={{ maximumFractionDigits: 0 }} suffix="/100" value={evaluation.score} />
+              </View>
             </Chip>
           </View>
 
@@ -936,7 +966,7 @@ export function CompanionDashboard({
                 styles.overviewBox,
                 {
                   backgroundColor: primaryColor,
-                  borderColor,
+                  borderColor: isDark ? borderColor : '#FFFFFF',
                 },
               ]}
             >
@@ -959,16 +989,6 @@ export function CompanionDashboard({
           ) : null}
         </View>
 
-        <CryptoNewsSection
-          articles={newsQuery.data?.articles ?? []}
-          error={newsQuery.error}
-          isDark={isDark}
-          isFetching={newsQuery.isFetching}
-          isLoading={newsQuery.isLoading}
-          onRefresh={() => void newsQuery.refetch()}
-          tintColor={tintColor}
-        />
-
         <TrendingPoolsSection
           isDark={isDark}
           onInspectPoolMint={(mint) =>
@@ -989,7 +1009,7 @@ export function CompanionDashboard({
 const styles = StyleSheet.create({
   overviewBox: {
     borderRadius: 24,
-    borderWidth: 1,
+    borderWidth: 2,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,

@@ -4,9 +4,11 @@ import { useLocalSearchParams } from 'expo-router'
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
 import { Chip } from 'heroui-native/chip'
+import { Spinner } from 'heroui-native/spinner'
 import { useMemo, useState } from 'react'
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 
+import { AnimatedNumber, AnimatedPercent, AnimatedUsd, ChipAnimatedNumber } from '@/components/animated-number'
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
 import { useMarketPulse, useRentScan, useWalletSummary } from '@/features/caretaker/data-access/use-wally-data'
 import { $demoWalletEnabled, DEMO_TRENCH_WALLET_ADDRESS } from '@/features/caretaker/demo-wallet'
@@ -24,12 +26,6 @@ const TIER_META: Record<HoldingLiquidityTier, { label: string; color: 'success' 
     dead_dust: { label: 'Dead Dust', color: 'danger' },
     salvageable_dust: { label: 'Dust', color: 'default' },
   }
-
-function formatLiquidity(liquidityUsd: number): string {
-  if (liquidityUsd >= 1_000_000) return `$${(liquidityUsd / 1_000_000).toFixed(2)}M liq`
-  if (liquidityUsd >= 1_000) return `$${(liquidityUsd / 1_000).toFixed(1)}K liq`
-  return `$${liquidityUsd.toFixed(0)} liq`
-}
 
 export default function PortfolioScreen() {
   const { inspectMint, mint } = useLocalSearchParams<{ inspectMint?: string; mint?: string }>()
@@ -83,7 +79,7 @@ export default function PortfolioScreen() {
         </Card>
       ) : walletSummaryQuery.isLoading ? (
         <View className="items-center gap-3 py-12">
-          <ActivityIndicator color={tintColor} size="large" />
+          <Spinner color={tintColor} size="lg" />
           <Text className="font-normal text-sm text-muted">Loading CoinGecko portfolio & pool liquidity...</Text>
         </View>
       ) : walletSummaryQuery.error ? (
@@ -101,27 +97,33 @@ export default function PortfolioScreen() {
             <View className="flex-row items-center justify-between">
               <View className="gap-0.5">
                 <Text className="font-normal text-xs text-muted">Total Portfolio</Text>
-                <Text className="text-2xl font-bold text-foreground">
-                  {`$${(walletSummaryQuery.data?.totalValueUsd ?? 0).toFixed(2)}`}
-                </Text>
+                <AnimatedUsd
+                  className="text-2xl font-bold text-foreground"
+                  value={walletSummaryQuery.data?.totalValueUsd ?? 0}
+                />
               </View>
               <Chip color={evaluation.score >= 60 ? 'success' : 'danger'} size="sm" variant="soft">
-                {`Health ${evaluation.score}/100`}
+                <View className="flex-row items-center">
+                  <Chip.Label>Health </Chip.Label>
+                  <ChipAnimatedNumber format={{ maximumFractionDigits: 0 }} suffix="/100" value={evaluation.score} />
+                </View>
               </Chip>
             </View>
 
             <View className="flex-row gap-6">
               <View>
                 <Text className="font-normal text-xs text-muted">Realized PnL</Text>
-                <Text className="text-sm font-semibold text-foreground">
-                  {`$${(walletSummaryQuery.data?.realizedPnlUsd ?? 0).toFixed(2)}`}
-                </Text>
+                <AnimatedUsd
+                  className="text-sm font-semibold text-foreground"
+                  value={walletSummaryQuery.data?.realizedPnlUsd ?? 0}
+                />
               </View>
               <View>
                 <Text className="font-normal text-xs text-muted">Unrealized PnL</Text>
-                <Text className="text-sm font-semibold text-foreground">
-                  {`$${(walletSummaryQuery.data?.unrealizedPnlUsd ?? 0).toFixed(2)}`}
-                </Text>
+                <AnimatedUsd
+                  className="text-sm font-semibold text-foreground"
+                  value={walletSummaryQuery.data?.unrealizedPnlUsd ?? 0}
+                />
               </View>
             </View>
 
@@ -137,9 +139,15 @@ export default function PortfolioScreen() {
           </Card>
 
           <View className="gap-2">
-            <Text className="text-sm font-bold text-foreground">
-              {`Holdings (${sortedHoldings.length}) · Tap any token to audit`}
-            </Text>
+            <View className="flex-row items-center">
+              <Text className="text-sm font-bold text-foreground">Holdings (</Text>
+              <AnimatedNumber
+                className="text-sm font-bold text-foreground"
+                format={{ maximumFractionDigits: 0 }}
+                value={sortedHoldings.length}
+              />
+              <Text className="text-sm font-bold text-foreground">) · Tap any token to audit</Text>
+            </View>
 
             {sortedHoldings.length === 0 ? (
               <Card className="p-5">
@@ -169,22 +177,33 @@ export default function PortfolioScreen() {
                             {tierMeta.label}
                           </Chip>
                         </View>
-                        <Text className="font-normal text-xs text-muted" numberOfLines={1}>
-                          {`${holding.name} · ${formatLiquidity(holding.liquidityUsd)}`}
-                        </Text>
+                        <View className="flex-row items-center">
+                          <Text className="font-normal text-xs text-muted" numberOfLines={1}>
+                            {`${holding.name} · `}
+                          </Text>
+                          <AnimatedUsd
+                            className="font-normal text-xs text-muted"
+                            compact
+                            smallDecimals={0}
+                            suffix=" liq"
+                            value={holding.liquidityUsd}
+                          />
+                        </View>
                       </View>
 
                       <View className="items-end gap-0.5">
-                        <Text className="text-base font-bold text-foreground">{`$${holding.valueUsd.toFixed(2)}`}</Text>
-                        <Text
+                        <AnimatedUsd className="text-base font-bold text-foreground" value={holding.valueUsd} />
+                        <AnimatedPercent
                           className={`font-normal text-xs ${
                             holding.priceChange24h >= 0
                               ? 'text-green-600 dark:text-green-400'
                               : 'text-red-600 dark:text-red-400'
                           }`}
-                        >
-                          {`${holding.priceChange24h >= 0 ? '+' : ''}${holding.priceChange24h.toFixed(1)}% (24h)`}
-                        </Text>
+                          decimals={1}
+                          signed
+                          suffix="% (24h)"
+                          value={holding.priceChange24h}
+                        />
                       </View>
                     </Card>
                   </Pressable>

@@ -17,8 +17,9 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { AnimatedNumber, AnimatedPercent, AnimatedSol, AnimatedUsd } from '@/components/animated-number'
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
-import { buildWallyBriefReadouts } from '@/features/caretaker/brief-me'
+import { buildWallyBriefReadouts, type BriefNumericSpec } from '@/features/caretaker/brief-me'
 import { $briefIndex, advanceBriefIndex, setLatestBriefReadout } from '@/features/caretaker/brief-me-store'
 import {
   useCryptoNews,
@@ -215,7 +216,7 @@ export default function BriefMeScreen() {
 
   const isScanning = scanPhase === 'scanning'
   const activeMood = isScanning ? 'alert' : activeReadout.wallyMood
-  const activeBaseAnim: WallyAnimationName = isScanning ? 'Walk' : activeReadout.wallyAnimation
+  const activeBaseAnim: WallyAnimationName = isScanning ? 'Mixamo_Nervously_Look_Around' : activeReadout.wallyAnimation
   const auraColor = isScanning ? '#F59E0B' : activeReadout.mode === 'roast' ? '#EF4444' : tintColor
 
   const chipColor = isScanning ? 'warning' : activeReadout.mode === 'roast' ? 'danger' : 'accent'
@@ -338,9 +339,7 @@ export default function BriefMeScreen() {
                   <Text className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400" numberOfLines={1}>
                     {stat.label}
                   </Text>
-                  <Text className="mt-1 text-base font-bold" numberOfLines={1} style={{ color: valueColor }}>
-                    {stat.value}
-                  </Text>
+                  <BriefStatValue numeric={stat.numeric} text={stat.value} valueColor={valueColor} />
                 </View>
               )
             })}
@@ -434,3 +433,60 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
 })
+
+function BriefStatValue({
+  numeric,
+  text,
+  valueColor,
+}: {
+  numeric?: BriefNumericSpec
+  text: string
+  valueColor: string
+}) {
+  if (!numeric) {
+    return (
+      <Text className="mt-1 text-base font-bold" numberOfLines={1} style={{ color: valueColor }}>
+        {text}
+      </Text>
+    )
+  }
+
+  const className = 'mt-1 text-base font-bold'
+  const style = { color: valueColor }
+
+  switch (numeric.kind) {
+    case 'compactUsd':
+      return (
+        <AnimatedUsd
+          className={className}
+          compact
+          signed={numeric.signed}
+          smallDecimals={0}
+          style={style}
+          value={numeric.value}
+        />
+      )
+    case 'percent':
+      return (
+        <AnimatedPercent
+          className={className}
+          decimals={numeric.decimals}
+          signed={numeric.signed}
+          style={style}
+          value={numeric.value}
+        />
+      )
+    case 'sol':
+      return <AnimatedSol className={className} decimals={numeric.decimals} style={style} value={numeric.value} />
+    case 'integer':
+      return (
+        <AnimatedNumber
+          className={className}
+          format={{ maximumFractionDigits: 0 }}
+          style={style}
+          suffix={numeric.suffix}
+          value={numeric.value}
+        />
+      )
+  }
+}

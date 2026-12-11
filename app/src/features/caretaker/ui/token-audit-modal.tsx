@@ -2,18 +2,25 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
 import { Chip } from 'heroui-native/chip'
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native'
+import { Spinner } from 'heroui-native/spinner'
+import type { ReactNode } from 'react'
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native'
 
+import { AnimatedNumber, AnimatedPercent, ChipAnimatedNumber } from '@/components/animated-number'
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
 import { useTokenAudit } from '@/features/caretaker/data-access/use-wally-data'
 import { useCSSVariable } from 'uniwind'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 
-function AuditRow({ label, value }: { label: string; value: string }) {
+function AuditRow({ label, value }: { label: string; value: ReactNode }) {
   return (
     <View className="flex-row items-center justify-between border-b border-neutral-200 py-2.5 dark:border-neutral-800">
       <Text className="font-normal text-sm text-muted">{label}</Text>
-      <Text className="text-sm font-semibold text-foreground">{value}</Text>
+      {typeof value === 'string' || typeof value === 'number' ? (
+        <Text className="text-sm font-semibold text-foreground">{value}</Text>
+      ) : (
+        value
+      )}
     </View>
   )
 }
@@ -37,7 +44,7 @@ export function TokenAuditModal({ mint, onClose }: { mint: string | null; onClos
 
           {isLoading ? (
             <View className="items-center gap-3 py-10">
-              <ActivityIndicator color={tintColor} size="large" />
+              <Spinner color={tintColor} size="lg" />
               <Text className="font-normal text-sm text-muted">Fetching CoinGecko token security & holders...</Text>
             </View>
           ) : error ? (
@@ -60,7 +67,10 @@ export function TokenAuditModal({ mint, onClose }: { mint: string | null; onClos
                 </Chip>
                 {data.gtScore !== null ? (
                   <Chip color="accent" size="sm" variant="soft">
-                    {`GT Score ${data.gtScore.toFixed(0)}/100`}
+                    <View className="flex-row items-center">
+                      <Chip.Label>GT Score </Chip.Label>
+                      <ChipAnimatedNumber format={{ maximumFractionDigits: 0 }} suffix="/100" value={data.gtScore} />
+                    </View>
                   </Chip>
                 ) : null}
               </View>
@@ -71,15 +81,45 @@ export function TokenAuditModal({ mint, onClose }: { mint: string | null; onClos
                 <AuditRow label="Freeze Authority" value={data.freezeAuthority ?? 'unknown'} />
                 <AuditRow
                   label="Holders"
-                  value={data.holdersCount !== null ? data.holdersCount.toLocaleString() : 'N/A'}
+                  value={
+                    data.holdersCount !== null ? (
+                      <AnimatedNumber
+                        className="text-sm font-semibold text-foreground"
+                        format={{ maximumFractionDigits: 0 }}
+                        value={data.holdersCount}
+                      />
+                    ) : (
+                      'N/A'
+                    )
+                  }
                 />
                 <AuditRow
                   label="Top 10 Holders"
-                  value={data.top10HolderPercent !== null ? `${data.top10HolderPercent.toFixed(1)}%` : 'N/A'}
+                  value={
+                    data.top10HolderPercent !== null ? (
+                      <AnimatedPercent
+                        className="text-sm font-semibold text-foreground"
+                        decimals={1}
+                        value={data.top10HolderPercent}
+                      />
+                    ) : (
+                      'N/A'
+                    )
+                  }
                 />
                 <AuditRow
                   label="Dev Holding"
-                  value={data.developerHoldingPercent !== null ? `${data.developerHoldingPercent.toFixed(2)}%` : 'N/A'}
+                  value={
+                    data.developerHoldingPercent !== null ? (
+                      <AnimatedPercent
+                        className="text-sm font-semibold text-foreground"
+                        decimals={2}
+                        value={data.developerHoldingPercent}
+                      />
+                    ) : (
+                      'N/A'
+                    )
+                  }
                 />
               </Card>
 
@@ -89,12 +129,23 @@ export function TokenAuditModal({ mint, onClose }: { mint: string | null; onClos
                   <Card className="gap-2 p-3">
                     {data.topHolders.slice(0, 5).map((holder) => (
                       <View className="flex-row items-center justify-between" key={holder.address}>
-                        <Text className="font-normal text-xs text-muted">
-                          {`#${holder.rank} ${holder.label ?? ellipsify(holder.address)}`}
-                        </Text>
-                        <Text className="text-xs font-semibold text-foreground">
-                          {`${holder.percentage.toFixed(2)}%`}
-                        </Text>
+                        <View className="flex-row items-center">
+                          <AnimatedNumber
+                            animateOnMount={false}
+                            className="font-normal text-xs text-muted"
+                            format={{ maximumFractionDigits: 0 }}
+                            prefix="#"
+                            value={holder.rank}
+                          />
+                          <Text className="font-normal text-xs text-muted">
+                            {` ${holder.label ?? ellipsify(holder.address)}`}
+                          </Text>
+                        </View>
+                        <AnimatedPercent
+                          className="text-xs font-semibold text-foreground"
+                          decimals={2}
+                          value={holder.percentage}
+                        />
                       </View>
                     ))}
                   </Card>
