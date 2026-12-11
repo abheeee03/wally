@@ -9,7 +9,6 @@ import {
 import { handleHealth } from './routes/health.js'
 import { handleMarketPulse } from './routes/market-pulse.js'
 import { handleNews } from './routes/news.js'
-import { handleSiwsNonce, handleSiwsVerify } from './routes/siws.js'
 import { handleTokenAudit } from './routes/token-audit.js'
 import { handleWalletSummary } from './routes/wallet-summary.js'
 
@@ -72,10 +71,12 @@ export async function handleRequest(
     }
 
     if (request.method === 'POST' && pathname === '/siws/nonce') {
+      const { handleSiwsNonce } = await import('./routes/siws.js')
       return handleSiwsNonce(corsHeaders)
     }
 
     if (request.method === 'POST' && pathname === '/siws/verify') {
+      const { handleSiwsVerify } = await import('./routes/siws.js')
       return await handleSiwsVerify(request, env, corsHeaders)
     }
 
