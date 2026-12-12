@@ -1,12 +1,15 @@
 import { useStore } from '@nanostores/react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { Button } from 'heroui-native/button'
 import { Chip } from 'heroui-native/chip'
 import { useMemo, useState } from 'react'
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { RefreshControl, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useCSSVariable, useUniwind } from 'uniwind'
 
 import { ChipAnimatedNumber } from '@/components/animated-number'
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
+import { Refresh } from '@/components/icons/other-icons'
 import {
   useCryptoNews,
   useMarketPulse,
@@ -16,14 +19,17 @@ import {
 } from '@/features/caretaker/data-access/use-wally-data'
 import { $demoWalletEnabled, DEMO_TRENCH_WALLET_ADDRESS } from '@/features/caretaker/demo-wallet'
 import { evaluateWalletHealth } from '@/features/caretaker/health-engine'
-import { buildBagInsights, buildTradeCoachReport, extractBagCoinFilters } from '@/features/caretaker/insights-engine'
+import {
+  buildBagInsights,
+  buildTradeCoachReport,
+  extractBagCoinFilters,
+  selectBagNewsArticles,
+} from '@/features/caretaker/insights-engine'
 import { triggerChipHaptic } from '@/features/caretaker/lib/feedback'
 import { InsightsBagsSection } from '@/features/caretaker/ui/insights-bags-section'
 import { InsightsRadarSection } from '@/features/caretaker/ui/insights-radar-section'
 import { InsightsTradeCoachCard } from '@/features/caretaker/ui/insights-trade-coach-card'
 import { TokenAuditModal } from '@/features/caretaker/ui/token-audit-modal'
-import { Refresh } from '@/components/icons/other-icons'
-import { useCSSVariable, useUniwind } from 'uniwind'
 
 export default function InsightsScreen() {
   const insets = useSafeAreaInsets()
@@ -31,12 +37,7 @@ export default function InsightsScreen() {
   const isDemoEnabled = useStore($demoWalletEnabled)
   const { theme } = useUniwind()
   const isDark = theme === 'dark'
-  const [pageBgColor, primaryColor, borderColor, tintColor] = useCSSVariable([
-    '--background',
-    '--surface',
-    '--border',
-    '--accent',
-  ]) as [string, string, string, string]
+  const [pageBgColor, tintColor] = useCSSVariable(['--background', '--accent']) as [string, string]
 
   const connectedAddress = account ? String(account.address) : null
   const readAddress = connectedAddress ?? (isDemoEnabled ? DEMO_TRENCH_WALLET_ADDRESS : null)
@@ -47,18 +48,21 @@ export default function InsightsScreen() {
   const walletSummaryQuery = useWalletSummary(readAddress)
   const marketPulseQuery = useMarketPulse()
   const rentScanQuery = useRentScan(connectedAddress)
-  const newsQuery = useCryptoNews(selectedCoinId, 8)
   const activityQuery = useRecentSolanaActivity(readAddress)
+
+  const coinFilters = useMemo(() => extractBagCoinFilters(walletSummaryQuery.data ?? null), [walletSummaryQuery.data])
+  const activeCoinFilterId = coinFilters.some((f) => f.id === selectedCoinId) ? selectedCoinId : null
+  const primaryBagCoinId = coinFilters.find((f) => f.id !== null)?.id ?? 'solana'
+  const bagTargetCoinId = activeCoinFilterId ?? primaryBagCoinId
+
+  const bagNewsQuery = useCryptoNews(bagTargetCoinId, 10)
+  const allNewsQuery = useCryptoNews(null, 10)
 
   const evaluation = useMemo(
     () =>
       evaluateWalletHealth(walletSummaryQuery.data ?? null, rentScanQuery.data ?? null, marketPulseQuery.data ?? null),
     [walletSummaryQuery.data, rentScanQuery.data, marketPulseQuery.data],
   )
-
-  const coinFilters = useMemo(() => extractBagCoinFilters(walletSummaryQuery.data ?? null), [walletSummaryQuery.data])
-
-  const activeCoinFilterId = coinFilters.some((f) => f.id === selectedCoinId) ? selectedCoinId : null
 
   const bagInsights = useMemo(
     () =>
@@ -68,6 +72,17 @@ export default function InsightsScreen() {
         marketPulse: marketPulseQuery.data ?? null,
       }),
     [walletSummaryQuery.data, evaluation, marketPulseQuery.data],
+  )
+
+  const bagArticles = useMemo(
+    () =>
+      selectBagNewsArticles({
+        selectedCoinId: activeCoinFilterId,
+        bagCoinArticles: bagNewsQuery.data?.articles ?? [],
+        allArticles: allNewsQuery.data?.articles ?? [],
+        coinFilters,
+      }),
+    [activeCoinFilterId, bagNewsQuery.data?.articles, allNewsQuery.data?.articles, coinFilters],
   )
 
   const tradeCoachReport = useMemo(
@@ -83,13 +98,15 @@ export default function InsightsScreen() {
 
   const isRefreshing =
     marketPulseQuery.isFetching ||
-    newsQuery.isFetching ||
+    bagNewsQuery.isFetching ||
+    allNewsQuery.isFetching ||
     (Boolean(readAddress) && (walletSummaryQuery.isFetching || activityQuery.isFetching))
 
   function handleRefreshAll() {
     triggerChipHaptic()
     void marketPulseQuery.refetch()
-    void newsQuery.refetch()
+    void bagNewsQuery.refetch()
+    void allNewsQuery.refetch()
     if (readAddress) {
       void walletSummaryQuery.refetch()
       void activityQuery.refetch()
@@ -100,10 +117,6 @@ export default function InsightsScreen() {
   }
 
   const fearAndGreed = marketPulseQuery.data?.fearAndGreed ?? null
-  const cardSurface = {
-    backgroundColor: primaryColor,
-    borderColor,
-  }
 
   return (
     <ScrollView
@@ -123,9 +136,7 @@ export default function InsightsScreen() {
       <View className="flex-row items-center justify-between gap-3">
         <View className="flex-1">
           <Text className="text-3xl font-extrabold tracking-tight text-neutral-900 dark:text-white">Insights</Text>
-          <Text className="font-normal text-xs text-neutral-500 dark:text-neutral-400">
-            Smart bag intelligence, safe Solana movers &amp; trade coach
-          </Text>
+          <CoinGeckoAttribution align="start" size="sm" />
         </View>
 
         <View className="flex-row items-center gap-2">
@@ -141,29 +152,38 @@ export default function InsightsScreen() {
               </View>
             </Chip>
           ) : null}
-          <Pressable
+          <Button
             accessibilityLabel="Refresh insights"
-            accessibilityRole="button"
-            className="rounded-full border p-2"
-            disabled={isRefreshing}
+            className="rounded-full"
+            isDisabled={isRefreshing}
+            isIconOnly
             onPress={handleRefreshAll}
-            style={[styles.refreshBtn, cardSurface]}
+            size="sm"
+            variant="secondary"
           >
             <Refresh color={tintColor} size={18} />
-          </Pressable>
+          </Button>
         </View>
       </View>
 
-      {/* 1. For Your Bags (AI Insights & News) */}
+      {/* 1. For Your Bags (AI Insights & HeroUI Tabs News: For Your Bags / All) */}
       <InsightsBagsSection
-        articles={newsQuery.data?.articles ?? []}
+        allArticles={allNewsQuery.data?.articles ?? []}
+        allNewsError={allNewsQuery.error}
+        bagArticles={bagArticles}
+        bagNewsError={bagNewsQuery.error}
         coinFilters={coinFilters}
+        hasWalletContext={Boolean(readAddress)}
         insights={bagInsights}
+        isAllNewsLoading={allNewsQuery.isLoading}
+        isBagNewsLoading={bagNewsQuery.isLoading && (activeCoinFilterId !== null || allNewsQuery.isLoading)}
         isDark={isDark}
-        isNewsLoading={newsQuery.isLoading}
-        newsError={newsQuery.error}
         onInspectMint={(mint) => setAuditMint(mint)}
-        onRefreshNews={() => void newsQuery.refetch()}
+        onRefreshAllNews={() => void allNewsQuery.refetch()}
+        onRefreshBagNews={() => {
+          void bagNewsQuery.refetch()
+          void allNewsQuery.refetch()
+        }}
         onSelectCoinId={(coinId) => {
           triggerChipHaptic()
           setSelectedCoinId(coinId)
@@ -189,24 +209,7 @@ export default function InsightsScreen() {
         report={tradeCoachReport}
       />
 
-      {/* 4. CoinGecko Attribution Footer */}
-      <View className="pt-1">
-        <CoinGeckoAttribution />
-      </View>
-
       <TokenAuditModal mint={auditMint} onClose={() => setAuditMint(null)} />
     </ScrollView>
   )
 }
-
-const styles = StyleSheet.create({
-  refreshBtn: {
-    borderRadius: 999,
-    borderWidth: 1,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 1,
-  },
-})

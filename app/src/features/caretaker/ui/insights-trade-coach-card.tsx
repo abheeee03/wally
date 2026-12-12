@@ -1,10 +1,11 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
+import { Alert } from 'heroui-native/alert'
+import { Card } from 'heroui-native/card'
 import { Chip } from 'heroui-native/chip'
+import { SkeletonGroup } from 'heroui-native/skeleton-group'
 import { StyleSheet, Text, View } from 'react-native'
-
-import { AnimatedNumber, AnimatedUsd } from '@/components/animated-number'
 import { useCSSVariable } from 'uniwind'
 
+import { AnimatedNumber, AnimatedUsd } from '@/components/animated-number'
 import type { TradeCoachReport } from '@/features/caretaker/insights-engine'
 
 export function InsightsTradeCoachCard({
@@ -18,33 +19,11 @@ export function InsightsTradeCoachCard({
   isLoading: boolean
   isDark: boolean
 }) {
-  const [backgroundColor, borderColor] = useCSSVariable(['--surface', '--border']) as [string, string]
+  const [primaryColor, borderColor] = useCSSVariable(['--surface', '--border']) as [string, string]
   const cardSurface = {
-    backgroundColor,
-    borderColor,
+    backgroundColor: primaryColor,
+    borderColor: isDark ? borderColor : '#FFFFFF',
   }
-
-  const calloutColors =
-    report.statusTone === 'danger'
-      ? {
-          bg: isDark ? '#2A1215' : '#FFF1F2',
-          border: isDark ? '#7F1D1D' : '#FECDD3',
-          text: isDark ? '#FDA4AF' : '#BE123C',
-          icon: '#E11D48',
-        }
-      : report.statusTone === 'warning'
-        ? {
-            bg: isDark ? '#2A1F0D' : '#FFFBEB',
-            border: isDark ? '#78350F' : '#FDE68A',
-            text: isDark ? '#FCD34D' : '#B45309',
-            icon: '#D97706',
-          }
-        : {
-            bg: isDark ? '#0D261B' : '#ECFDF5',
-            border: isDark ? '#065F46' : '#A7F3D0',
-            text: isDark ? '#6EE7B7' : '#047857',
-            icon: '#059669',
-          }
 
   return (
     <View style={{ gap: 10 }}>
@@ -62,16 +41,16 @@ export function InsightsTradeCoachCard({
         ) : null}
       </View>
 
-      <View className="gap-3 p-4" style={[styles.card, cardSurface]}>
+      <Card className="gap-3 p-4" style={[styles.overviewCard, cardSurface]}>
         {!hasWalletContext ? (
-          <Text className="font-normal text-sm text-neutral-500 dark:text-neutral-400">
+          <Card.Description className="text-sm">
             Connect a wallet or enable Demo Wallet in Settings so Wally can audit your swap cadence and realized PnL.
-          </Text>
+          </Card.Description>
         ) : isLoading ? (
-          <View className="gap-2 py-1">
-            <View className="h-5 w-4/5 rounded-md" style={{ backgroundColor: isDark ? '#27272A' : '#E2E8F0' }} />
-            <View className="h-12 w-full rounded-xl" style={{ backgroundColor: isDark ? '#1F2937' : '#F1F5F9' }} />
-          </View>
+          <SkeletonGroup className="gap-2.5 py-1" isLoading variant="shimmer">
+            <SkeletonGroup.Item className="h-5 w-4/5 rounded-md" />
+            <SkeletonGroup.Item className="h-14 w-full rounded-2xl" />
+          </SkeletonGroup>
         ) : (
           <>
             <View className="flex-row items-start justify-between gap-2">
@@ -101,35 +80,27 @@ export function InsightsTradeCoachCard({
               </View>
             </View>
 
-            <View
-              className="flex-row items-start gap-2.5 rounded-2xl border px-3.5 py-3"
-              style={{ backgroundColor: calloutColors.bg, borderColor: calloutColors.border }}
-            >
-              <Ionicons
-                color={calloutColors.icon}
-                name={report.statusTone === 'success' ? 'sparkles' : 'alert-circle'}
-                size={18}
-                style={{ marginTop: 1 }}
-              />
-              <Text className="flex-1 text-xs font-semibold leading-5" style={{ color: calloutColors.text }}>
-                {report.coachingLine}
-              </Text>
-            </View>
+            <Alert status={report.statusTone}>
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Description className="text-xs font-semibold leading-5">{report.coachingLine}</Alert.Description>
+              </Alert.Content>
+            </Alert>
           </>
         )}
-      </View>
+      </Card>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 20,
-    borderWidth: 1,
+  overviewCard: {
+    borderRadius: 24,
+    borderWidth: 2,
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
     elevation: 1,
   },
 })

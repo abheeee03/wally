@@ -6,8 +6,14 @@ import {
   buildTradeCoachReport,
   classifyTrenchMover,
   extractBagCoinFilters,
+  selectBagNewsArticles,
 } from '../src/features/caretaker/insights-engine'
-import type { MarketPulseResponse, TrendingPoolItem, WalletSummaryResponse } from '../src/services/proxy-client'
+import type {
+  CryptoNewsItem,
+  MarketPulseResponse,
+  TrendingPoolItem,
+  WalletSummaryResponse,
+} from '../src/services/proxy-client'
 
 const SAMPLE_WALLET: WalletSummaryResponse = {
   address: 'vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg',
@@ -120,5 +126,55 @@ describe('insights-engine', () => {
     expect(report.statusLabel).toBe('Cooldown Needed')
     expect(report.summaryLine).toContain('3 Solana swaps/txs this week')
     expect(report.summaryLine).toContain('-$24.50')
+  })
+
+  it('selects bag-matched articles for All Bags and exact coin feed when filtered', () => {
+    const filters = extractBagCoinFilters(SAMPLE_WALLET)
+    const solArticle: CryptoNewsItem = {
+      title: 'Solana staking hits new high',
+      url: 'https://example.com/sol',
+      imageUrl: null,
+      author: 'CoinGecko',
+      postedAt: '2026-12-08T10:00:00Z',
+      type: 'news',
+      sourceName: 'CoinGecko News',
+      relatedCoinIds: ['solana'],
+    }
+    const btcArticle: CryptoNewsItem = {
+      title: 'Bitcoin ETF inflows continue',
+      url: 'https://example.com/btc',
+      imageUrl: null,
+      author: 'CoinGecko',
+      postedAt: '2026-12-08T11:00:00Z',
+      type: 'news',
+      sourceName: 'CoinGecko News',
+      relatedCoinIds: ['bitcoin'],
+    }
+    const bagSpecificArticle: CryptoNewsItem = {
+      title: 'MicroMeme liquidity update',
+      url: 'https://example.com/mmeme',
+      imageUrl: null,
+      author: 'CoinGecko',
+      postedAt: '2026-12-08T09:00:00Z',
+      type: 'news',
+      sourceName: 'CoinGecko News',
+      relatedCoinIds: ['micromeme'],
+    }
+
+    const allBags = selectBagNewsArticles({
+      selectedCoinId: null,
+      bagCoinArticles: [bagSpecificArticle, solArticle],
+      allArticles: [btcArticle, solArticle],
+      coinFilters: filters,
+    })
+    expect(allBags.map((a) => a.url)).toEqual(['https://example.com/sol', 'https://example.com/mmeme'])
+
+    const filteredOnly = selectBagNewsArticles({
+      selectedCoinId: 'micromeme',
+      bagCoinArticles: [bagSpecificArticle],
+      allArticles: [btcArticle, solArticle],
+      coinFilters: filters,
+    })
+    expect(filteredOnly.map((a) => a.url)).toEqual(['https://example.com/mmeme'])
   })
 })

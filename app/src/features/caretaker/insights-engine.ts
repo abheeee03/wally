@@ -1,7 +1,12 @@
 import { HEALTH_THRESHOLDS } from '@/constants/thresholds'
 import type { RecentActivityItem } from '@/features/caretaker/data-access/use-wally-data'
 import type { HealthEvaluation } from '@/features/caretaker/types'
-import type { MarketPulseResponse, TrendingPoolItem, WalletSummaryResponse } from '@/services/proxy-client'
+import type {
+  CryptoNewsItem,
+  MarketPulseResponse,
+  TrendingPoolItem,
+  WalletSummaryResponse,
+} from '@/services/proxy-client'
 
 export type MoverSafetyTier = 'safe' | 'caution' | 'risky'
 
@@ -108,6 +113,40 @@ export function extractBagCoinFilters(walletSummary: WalletSummaryResponse | nul
   }
 
   return filters
+}
+
+export function selectBagNewsArticles(options: {
+  selectedCoinId: string | null
+  bagCoinArticles: CryptoNewsItem[]
+  allArticles: CryptoNewsItem[]
+  coinFilters: BagCoinFilter[]
+}): CryptoNewsItem[] {
+  const { selectedCoinId, bagCoinArticles, allArticles, coinFilters } = options
+
+  if (selectedCoinId) {
+    return bagCoinArticles
+  }
+
+  const heldCoinIds = new Set(coinFilters.map((filter) => filter.id).filter((id): id is string => Boolean(id)))
+
+  const seenUrls = new Set<string>()
+  const merged: CryptoNewsItem[] = []
+
+  for (const article of allArticles) {
+    if (article.relatedCoinIds.some((id) => heldCoinIds.has(id)) && !seenUrls.has(article.url)) {
+      seenUrls.add(article.url)
+      merged.push(article)
+    }
+  }
+
+  for (const article of bagCoinArticles) {
+    if (!seenUrls.has(article.url)) {
+      seenUrls.add(article.url)
+      merged.push(article)
+    }
+  }
+
+  return merged
 }
 
 export function buildBagInsights(options: {
