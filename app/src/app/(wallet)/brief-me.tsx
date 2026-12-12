@@ -233,7 +233,7 @@ export default function BriefMeScreen() {
       style={{ backgroundColor: pageBgColor }}
     >
       <View className="relative pb-4 pt-4">
-        <SkyGradientBackdrop isDark={isDark} />
+        <SkyGradientBackdrop isDark={isDark} mood={activeMood} />
 
         {/* Status badge & animated Wally Gen-Z readout */}
         <View className="items-center px-6 pt-2" style={{ minHeight: 132 }}>

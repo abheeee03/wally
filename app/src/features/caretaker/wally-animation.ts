@@ -4,6 +4,9 @@ import { WALLY_DIALOGUE } from '@/features/caretaker/wally-dialogue'
 export const WALLY_PIXEL_ANIMATION_NAMES = [
   'Wally_Idle',
   'Wally_Hello',
+  'Wally_Tilt_Right',
+  'Wally_Tilt_Left',
+  'Wally_Shake_Mad',
   'Mixamo_Happy_Idle',
   'Mixamo_Acknowledging',
   'Mixamo_Excited',
@@ -30,10 +33,7 @@ export const WALLY_LEGACY_ANIMATION_NAMES = [
   'Blink',
 ] as const
 
-export const WALLY_ANIMATION_NAMES = [
-  ...WALLY_LEGACY_ANIMATION_NAMES,
-  ...WALLY_PIXEL_ANIMATION_NAMES,
-] as const
+export const WALLY_ANIMATION_NAMES = [...WALLY_LEGACY_ANIMATION_NAMES, ...WALLY_PIXEL_ANIMATION_NAMES] as const
 
 export type WallyAnimationName = (typeof WALLY_ANIMATION_NAMES)[number]
 
@@ -66,12 +66,12 @@ export function shouldShowTears(animation: WallyAnimationName): boolean {
   return EXPRESSIONS_WITH_TEARS.has(animation)
 }
 
-export function shouldShowBattery(animation: WallyAnimationName): boolean {
-  return animation === 'Sleep' || animation === 'WakeUp'
+export function shouldShowBattery(_animation: WallyAnimationName): boolean {
+  return false
 }
 
-export function shouldShowCharger(animation: WallyAnimationName): boolean {
-  return animation === 'Sleep' || animation === 'WakeUp'
+export function shouldShowCharger(_animation: WallyAnimationName): boolean {
+  return false
 }
 
 export function getTapQuip(tapCount: number): { headline: string; message: string } {
@@ -121,7 +121,7 @@ export function resolveWallyAnimation(options: {
     case 'alert':
       return 'Mixamo_Nervously_Look_Around'
     case 'sleeping':
-      return 'Sleep'
+      return 'Wally_Idle'
     case 'happy':
       return 'Mixamo_Happy_Idle'
     default:
@@ -132,4 +132,17 @@ export function resolveWallyAnimation(options: {
 export function pickReactionAnimation(tapCount: number): WallyAnimationName {
   const reactions: WallyAnimationName[] = ['Wally_Hello', 'Idle']
   return reactions[Math.abs(tapCount) % reactions.length]!
+}
+
+const COMPANION_TAP_REACTIONS: readonly WallyAnimationName[] = [
+  'Wally_Hello',
+  'Mixamo_Acknowledging',
+  'Happy',
+  'Mixamo_Happy_Idle',
+  'Wink',
+  'Mixamo_Excited',
+]
+
+export function pickCompanionTapReaction(tapCount: number): WallyAnimationName {
+  return COMPANION_TAP_REACTIONS[Math.abs(tapCount) % COMPANION_TAP_REACTIONS.length]!
 }

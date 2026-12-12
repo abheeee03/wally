@@ -10,22 +10,92 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated'
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
+import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { useCSSVariable } from 'uniwind'
 
-export function SkyGradientBackdrop({ isDark }: { isDark: boolean }) {
+import type { WallyMood } from '@/features/caretaker/types'
+
+export interface MoodBackdropPalette {
+  light: [string, string]
+  dark: [string, string]
+  glowLight: string
+  glowDark: string
+  accent: string
+  borderLight: string
+  borderDark: string
+}
+
+export const MOOD_BACKDROP_STOPS: Record<WallyMood, MoodBackdropPalette> = {
+  happy: {
+    light: ['#7DE7DC', '#D4F7F1'],
+    dark: ['#0A3436', '#101C20'],
+    glowLight: '#22C55E',
+    glowDark: '#14B8A6',
+    accent: '#10B981',
+    borderLight: '#A7F3D0',
+    borderDark: '#134E4A',
+  },
+  alert: {
+    light: ['#FCD68A', '#FEF1D2'],
+    dark: ['#3E2507', '#1B150E'],
+    glowLight: '#F59E0B',
+    glowDark: '#F59E0B',
+    accent: '#F59E0B',
+    borderLight: '#FDE68A',
+    borderDark: '#78350F',
+  },
+  worried: {
+    light: ['#FCA5A5', '#FCE4E6'],
+    dark: ['#3D1118', '#1A1014'],
+    glowLight: '#EF4444',
+    glowDark: '#EF4444',
+    accent: '#EF4444',
+    borderLight: '#FECACA',
+    borderDark: '#7F1D1D',
+  },
+  celebrating: {
+    light: ['#6ECEFF', '#D2EEFC'],
+    dark: ['#0A314C', '#101B27'],
+    glowLight: '#38BDF8',
+    glowDark: '#38BDF8',
+    accent: '#0EA5E9',
+    borderLight: '#BAE6FD',
+    borderDark: '#0C4A6E',
+  },
+  sleeping: {
+    light: ['#CBD5E1', '#E6EDF5'],
+    dark: ['#171F2C', '#10141C'],
+    glowLight: '#64748B',
+    glowDark: '#64748B',
+    accent: '#64748B',
+    borderLight: '#CBD5E1',
+    borderDark: '#334155',
+  },
+}
+
+export function SkyGradientBackdrop({ isDark, mood = 'happy' }: { isDark: boolean; mood?: WallyMood }) {
   const backgroundColor = useCSSVariable('--background') as string
+  const palette = MOOD_BACKDROP_STOPS[mood]
+  const [topStop, midStop] = isDark ? palette.dark : palette.light
+  const glowColor = isDark ? palette.glowDark : palette.glowLight
+
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Svg height="100%" width="100%">
         <Defs>
-          <LinearGradient id="wallySkyGradient" x1="0%" x2="85%" y1="0%" y2="100%">
-            <Stop offset="0%" stopColor={isDark ? '#0C2D3D' : '#8CD8FA'} stopOpacity="1" />
-            <Stop offset="48%" stopColor={isDark ? '#111920' : '#D0EEFB'} stopOpacity="1" />
-            <Stop offset="100%" stopColor={backgroundColor} stopOpacity="1" />
+          <LinearGradient id="wallySkyGradient" x1="0%" x2="80%" y1="0%" y2="100%">
+            <Stop offset="0%" stopColor={topStop} stopOpacity="1" />
+            <Stop offset="24%" stopColor={midStop} stopOpacity="1" />
+            <Stop offset="54%" stopColor={backgroundColor} stopOpacity="1" />
           </LinearGradient>
+          <RadialGradient cx="50%" cy="28%" id="wallyMoodAura" rx="44%" ry="24%">
+            <Stop offset="0%" stopColor={glowColor} stopOpacity={isDark ? '0.26' : '0.2'} />
+            <Stop offset="65%" stopColor={glowColor} stopOpacity={isDark ? '0.07' : '0.05'} />
+            <Stop offset="100%" stopColor={glowColor} stopOpacity="0" />
+          </RadialGradient>
         </Defs>
         <Rect fill="url(#wallySkyGradient)" height="100%" width="100%" />
+        <Ellipse cx="50%" cy="28%" fill="url(#wallyMoodAura)" rx="46%" ry="24%" />
       </Svg>
     </View>
   )

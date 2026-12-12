@@ -1,14 +1,22 @@
 import { useStore } from '@nanostores/react'
+import { useIsFocused } from 'expo-router'
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl'
-import { Accelerometer } from 'expo-sensors'
 import { Chip } from 'heroui-native/chip'
 import { Spinner } from 'heroui-native/spinner'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import { useSharedValue } from 'react-native-reanimated'
 import * as THREE from 'three'
+import { useCSSVariable, useUniwind } from 'uniwind'
 
+import {
+  createCrossfadeState,
+  splitBodyAndFaceClip,
+  stepCrossfadeWeights,
+  transitionCrossfadeAction,
+  type CrossfadeControllerState,
+} from '@/features/caretaker/lib/animation-blending'
 import { loadWallyGlbModel, type LoadedWallyModel } from '@/features/caretaker/lib/load-glb-model'
 import type { WallyMood } from '@/features/caretaker/types'
 import {
@@ -23,13 +31,11 @@ import {
 import {
   formatAnimationLabel,
   isPixelClip,
-  shouldShowBattery,
-  shouldShowCharger,
   shouldShowMouth,
   shouldShowTears,
   type WallyAnimationName,
 } from '@/features/caretaker/wally-animation'
-import { useCSSVariable, useUniwind } from 'uniwind'
+import { useGyroTilt, type WallyMotionReaction } from '@/hooks/useGyroTilt'
 
 export type FaceFeatureOverride = 'auto' | 'show' | 'hide'
 
@@ -41,7 +47,11 @@ const MOOD_GLOW_COLOR: Record<WallyMood, number> = {
   celebrating: 0x38bdf8,
 }
 
-const CROSSFADE_SECONDS = 0.4
+const CROSSFADE_SECONDS = 0.38
+const TILT_CROSSFADE_SECONDS = 0.28
+const SHAKE_CROSSFADE_SECONDS = 0.22
+const REACTION_CROSSFADE_SECONDS = 0.25
+const WAKE_CROSSFADE_SECONDS = 0.22
 
 interface SkinMaterialTargets {
   eyes: THREE.MeshStandardMaterial[]
@@ -99,57 +109,10 @@ function applyWallySkinToMaterials(skin: WallySkinOption, targets: SkinMaterialT
   }
 }
 
-function resetFaceForClip(loaded: LoadedWallyModel, clipName: string) {
-  const usePixel = isPixelClip(clipName)
-
-  // Always restore Bot_Eyes_Pivot neutral glTF local transform (prevents Sleep drift)
-  if (loaded.eyesPivotNode) {
-    loaded.eyesPivotNode.position.set(0, 0.252, -0.009)
-    loaded.eyesPivotNode.quaternion.identity()
-    loaded.eyesPivotNode.scale.set(1, 1, 1)
-  }
-
-  if (loaded.pxFaceRootNode) {
-    loaded.pxFaceRootNode.quaternion.identity()
-    loaded.pxFaceRootNode.scale.set(1, 1, 1)
-    loaded.pxFaceRootNode.visible = usePixel
-  }
-
+function resetPixelLedScaleNodes(loaded: LoadedWallyModel) {
   for (const node of [...loaded.pxEyeNodes, ...loaded.pxMouthNodes, ...loaded.pxTearNodes]) {
     node.scale.set(0, 0, 0)
     node.visible = false
-  }
-
-  const legacyScale = usePixel ? 0 : 1
-  if (loaded.eyeLeftNode) {
-    loaded.eyeLeftNode.scale.setScalar(legacyScale)
-    loaded.eyeLeftNode.visible = !usePixel
-  }
-  if (loaded.eyeRightNode) {
-    loaded.eyeRightNode.scale.setScalar(legacyScale)
-    loaded.eyeRightNode.visible = !usePixel
-  }
-  if (usePixel) {
-    if (loaded.mouthNode) {
-      loaded.mouthNode.scale.set(0, 0, 0)
-      loaded.mouthNode.visible = false
-    }
-    if (loaded.tearLeftNode) {
-      loaded.tearLeftNode.scale.set(0, 0, 0)
-      loaded.tearLeftNode.visible = false
-    }
-    if (loaded.tearRightNode) {
-      loaded.tearRightNode.scale.set(0, 0, 0)
-      loaded.tearRightNode.visible = false
-    }
-    if (loaded.batteryGroupNode) {
-      loaded.batteryGroupNode.scale.set(0, 0, 0)
-      loaded.batteryGroupNode.visible = false
-    }
-    if (loaded.chargerRootNode) {
-      loaded.chargerRootNode.scale.set(0, 0, 0)
-      loaded.chargerRootNode.visible = false
-    }
   }
 }
 
@@ -187,6 +150,7 @@ export interface Wally3DViewProps {
   skinId?: WallySkinId
   allowLockedPreview?: boolean
   enableDragRotate?: boolean
+  enableMotionReactions?: boolean
   oneShotTrigger?: { name: WallyAnimationName; nonce: number | string } | null
   questionFace?: boolean
   mouthOverride?: FaceFeatureOverride
@@ -196,9 +160,11 @@ export interface Wally3DViewProps {
   height?: number
   cameraZ?: number
   onPressWally?: () => void
+  onMotionReaction?: (reaction: WallyMotionReaction) => void
 }
 
 export function Wally3DView(props: Wally3DViewProps) {
+  const isFocused = useIsFocused()
   const savedSkin = useStore($wallySkin)
   const arcUnlocked = useStore($arcUnlocked)
   const requestedSkin = props.skinId ?? savedSkin
@@ -212,6 +178,7 @@ export function Wally3DView(props: Wally3DViewProps) {
       key={activeSkinOption.modelVariant}
       {...props}
       activeSkinId={activeSkinOption.id}
+      isFocused={isFocused}
       modelVariant={activeSkinOption.modelVariant}
     />
   )
@@ -219,10 +186,12 @@ export function Wally3DView(props: Wally3DViewProps) {
 
 function Wally3DCanvas({
   activeSkinId,
+  isFocused,
   modelVariant,
   mood,
   animationName,
   enableDragRotate = true,
+  enableMotionReactions = true,
   oneShotTrigger,
   questionFace = false,
   mouthOverride = 'auto',
@@ -232,8 +201,10 @@ function Wally3DCanvas({
   height = 300,
   cameraZ = 4.1,
   onPressWally,
+  onMotionReaction,
 }: Wally3DViewProps & {
   activeSkinId: WallySkinId
+  isFocused: boolean
   modelVariant: WallyModelVariant
 }) {
   const { theme } = useUniwind()
@@ -246,6 +217,9 @@ function Wally3DCanvas({
   const baseAnimationRef = useRef<WallyAnimationName>(animationName)
   const prevBaseAnimationRef = useRef<WallyAnimationName>(animationName)
   const activeClipRef = useRef<WallyAnimationName>(animationName)
+  const motionReactionRef = useRef<WallyMotionReaction>(null)
+  const isPlayingOneShotRef = useRef<boolean>(false)
+  const enableMotionReactionsRef = useRef<boolean>(enableMotionReactions)
   const pendingOneShotRef = useRef<{ name: WallyAnimationName; nonce: number | string } | null>(oneShotTrigger ?? null)
   const lastPlayedNonceRef = useRef<number | string | null>(null)
   const questionFaceRef = useRef<boolean>(questionFace)
@@ -258,18 +232,141 @@ function Wally3DCanvas({
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
   const loadedModelRef = useRef<LoadedWallyModel | null>(null)
   const mixerRef = useRef<THREE.AnimationMixer | null>(null)
+  const faceMixerRef = useRef<THREE.AnimationMixer | null>(null)
   const actionsRef = useRef<Map<string, THREE.AnimationAction>>(new Map())
-  const currentActionRef = useRef<THREE.AnimationAction | null>(null)
+  const faceActionsRef = useRef<Map<string, THREE.AnimationAction>>(new Map())
+  const crossfadeStateRef = useRef<CrossfadeControllerState<THREE.AnimationAction>>(createCrossfadeState())
+  const currentFaceActionRef = useRef<THREE.AnimationAction | null>(null)
   const rimLightRef = useRef<THREE.DirectionalLight | null>(null)
+  const onMotionReactionRef = useRef<Wally3DViewProps['onMotionReaction']>(onMotionReaction)
   const skinTargetsRef = useRef<SkinMaterialTargets>({ eyes: [], pxEyes: [], face: [], shell: [], trim: [] })
   const skinIdRef = useRef<WallySkinId>(activeSkinId)
-  const tiltTargetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
   const dragYawTarget = useSharedValue(0)
   const dragYawStart = useSharedValue(0)
   const dragVelocity = useSharedValue(0)
   const dragYawCurrentRef = useRef(0)
   const frameIdRef = useRef<number | null>(null)
+  const startRenderLoopRef = useRef<(() => void) | null>(null)
+  const contextEpochRef = useRef(0)
+  const isFocusedRef = useRef(isFocused)
   const mountedRef = useRef(true)
+
+  const canApplyMotionReaction = useCallback(
+    (reaction: WallyMotionReaction): reaction is Exclude<WallyMotionReaction, null> => {
+      if (!reaction) return false
+      if (!enableMotionReactionsRef.current) return false
+      if (baseAnimationRef.current === 'Sleep') return false
+      if (questionFaceRef.current) return false
+      return true
+    },
+    [],
+  )
+
+  const resolveLoopingClip = useCallback((): WallyAnimationName => {
+    const reaction = motionReactionRef.current
+    if (canApplyMotionReaction(reaction)) {
+      return reaction
+    }
+    return baseAnimationRef.current
+  }, [canApplyMotionReaction])
+
+  const playClip = useCallback((name: WallyAnimationName, loopOnce: boolean, fadeSeconds = CROSSFADE_SECONDS) => {
+    const actions = actionsRef.current
+    const fallbackName: WallyAnimationName | undefined =
+      name === 'Wally_Hello' ? 'Wave' : name === 'Wally_Idle' ? 'Idle' : undefined
+    const resolvedName: WallyAnimationName | undefined = actions.has(name)
+      ? name
+      : fallbackName && actions.has(fallbackName)
+        ? fallbackName
+        : actions.has('Idle')
+          ? 'Idle'
+          : undefined
+    const nextAction = resolvedName ? actions.get(resolvedName) : undefined
+    if (!nextAction || !resolvedName) return
+
+    const crossfadeState = crossfadeStateRef.current
+    if (crossfadeState.activeAction === nextAction && !loopOnce) {
+      return
+    }
+
+    if (loopOnce) {
+      nextAction.setLoop(THREE.LoopOnce, 1)
+      nextAction.clampWhenFinished = true
+    } else {
+      nextAction.setLoop(THREE.LoopRepeat, Infinity)
+      nextAction.clampWhenFinished = false
+    }
+
+    transitionCrossfadeAction(crossfadeState, nextAction, loopOnce, fadeSeconds)
+
+    // Swap pixel-LED scale tracks crisply on a separate mixer while body bones cross-fade smoothly
+    const prevFaceAction = currentFaceActionRef.current
+    if (prevFaceAction) {
+      prevFaceAction.stop()
+      currentFaceActionRef.current = null
+    }
+    if (loadedModelRef.current) {
+      resetPixelLedScaleNodes(loadedModelRef.current)
+    }
+
+    const nextFaceAction = faceActionsRef.current.get(resolvedName)
+    if (nextFaceAction) {
+      nextFaceAction.enabled = true
+      nextFaceAction.paused = false
+      nextFaceAction.reset()
+      nextFaceAction.setEffectiveTimeScale(1)
+      nextFaceAction.setEffectiveWeight(1)
+      if (loopOnce) {
+        nextFaceAction.setLoop(THREE.LoopOnce, 1)
+        nextFaceAction.clampWhenFinished = true
+      } else {
+        nextFaceAction.setLoop(THREE.LoopRepeat, Infinity)
+        nextFaceAction.clampWhenFinished = false
+      }
+      nextFaceAction.time = nextAction.time
+      nextFaceAction.play()
+      currentFaceActionRef.current = nextFaceAction
+    }
+
+    isPlayingOneShotRef.current = loopOnce
+    activeClipRef.current = name
+    setActiveClipLabel(formatAnimationLabel(name))
+  }, [])
+
+  const handleMotionReactionChange = useCallback(
+    (reaction: WallyMotionReaction) => {
+      motionReactionRef.current = reaction
+      onMotionReactionRef.current?.(canApplyMotionReaction(reaction) ? reaction : null)
+      if (actionsRef.current.size === 0) return
+
+      if (reaction === 'Wally_Shake_Mad' && canApplyMotionReaction(reaction)) {
+        if (!isPlayingOneShotRef.current || activeClipRef.current !== 'WakeUp') {
+          playClip('Wally_Shake_Mad', false, SHAKE_CROSSFADE_SECONDS)
+        }
+        return
+      }
+
+      if (isPlayingOneShotRef.current) {
+        return
+      }
+
+      const targetClip = resolveLoopingClip()
+      const fade =
+        targetClip === 'Wally_Tilt_Left' || targetClip === 'Wally_Tilt_Right'
+          ? TILT_CROSSFADE_SECONDS
+          : CROSSFADE_SECONDS
+      playClip(targetClip, false, fade)
+    },
+    [canApplyMotionReaction, playClip, resolveLoopingClip],
+  )
+
+  const { tiltRef } = useGyroTilt({
+    maxAngle: 0.4,
+    sensitivity: 0.6,
+    intervalMs: 16,
+    enabled: isFocused,
+    onMotionReactionChange: handleMotionReactionChange,
+  })
 
   const interactionGesture = useMemo(() => {
     const pan = Gesture.Pan()
@@ -303,14 +400,45 @@ function Wally3DCanvas({
 
   useEffect(() => {
     mountedRef.current = true
+    if (isFocusedRef.current && rendererRef.current && startRenderLoopRef.current && frameIdRef.current === null) {
+      startRenderLoopRef.current()
+    }
     return () => {
       mountedRef.current = false
       if (frameIdRef.current !== null) {
         cancelAnimationFrame(frameIdRef.current)
         frameIdRef.current = null
       }
+      // Defer disposal so React Fast Refresh (cleanup + immediate re-setup) keeps the GL renderer alive
+      setTimeout(() => {
+        if (!mountedRef.current) {
+          mixerRef.current?.stopAllAction()
+          faceMixerRef.current?.stopAllAction()
+          try {
+            rendererRef.current?.dispose()
+          } catch {
+            // Ignore errors if native GL surface was already destroyed
+          }
+          rendererRef.current = null
+          startRenderLoopRef.current = null
+        }
+      }, 0)
     }
   }, [])
+
+  useEffect(() => {
+    isFocusedRef.current = isFocused
+    if (!isFocused) {
+      if (frameIdRef.current !== null) {
+        cancelAnimationFrame(frameIdRef.current)
+        frameIdRef.current = null
+      }
+      return
+    }
+    if (mountedRef.current && rendererRef.current && startRenderLoopRef.current && frameIdRef.current === null) {
+      startRenderLoopRef.current()
+    }
+  }, [isFocused])
 
   useEffect(() => {
     isDarkRef.current = isDark
@@ -326,7 +454,19 @@ function Wally3DCanvas({
 
   useEffect(() => {
     questionFaceRef.current = questionFace
-  }, [questionFace])
+    if (actionsRef.current.size === 0 || isPlayingOneShotRef.current) return
+    playClip(resolveLoopingClip(), false)
+  }, [playClip, questionFace, resolveLoopingClip])
+
+  useEffect(() => {
+    enableMotionReactionsRef.current = enableMotionReactions
+    if (actionsRef.current.size === 0 || isPlayingOneShotRef.current) return
+    playClip(resolveLoopingClip(), false)
+  }, [enableMotionReactions, playClip, resolveLoopingClip])
+
+  useEffect(() => {
+    onMotionReactionRef.current = onMotionReaction
+  }, [onMotionReaction])
 
   useEffect(() => {
     mouthOverrideRef.current = mouthOverride
@@ -335,79 +475,6 @@ function Wally3DCanvas({
   useEffect(() => {
     tearsOverrideRef.current = tearsOverride
   }, [tearsOverride])
-
-  // Subscribe to device accelerometer for subtle tilt parallax
-  useEffect(() => {
-    let subscription: { remove: () => void } | null = null
-    let cancelled = false
-
-    void Accelerometer.isAvailableAsync()
-      .then((available) => {
-        if (!available || cancelled) return
-        Accelerometer.setUpdateInterval(100)
-        subscription = Accelerometer.addListener(({ x, y }) => {
-          tiltTargetRef.current = {
-            x: Math.max(-0.22, Math.min(0.22, (y + 0.5) * 0.25)),
-            y: Math.max(-0.3, Math.min(0.3, x * 0.35)),
-          }
-        })
-      })
-      .catch(() => {})
-
-    return () => {
-      cancelled = true
-      subscription?.remove()
-    }
-  }, [])
-
-  function playClip(name: WallyAnimationName, loopOnce: boolean, fadeSeconds = CROSSFADE_SECONDS) {
-    const actions = actionsRef.current
-    const fallbackName: WallyAnimationName | undefined =
-      name === 'Wally_Hello' ? 'Wave' : name === 'Wally_Idle' ? 'Idle' : undefined
-    const nextAction =
-      actions.get(name) ?? (fallbackName ? actions.get(fallbackName) : undefined) ?? actions.get('Idle')
-    if (!nextAction) return
-
-    const prevAction = currentActionRef.current
-    if (prevAction === nextAction && !loopOnce) {
-      return
-    }
-
-    const switchingPixel = isPixelClip(name) || isPixelClip(activeClipRef.current)
-    if (loadedModelRef.current && switchingPixel) {
-      resetFaceForClip(loadedModelRef.current, name)
-    }
-
-    nextAction.enabled = true
-    nextAction.reset()
-    nextAction.setEffectiveTimeScale(1)
-    nextAction.setEffectiveWeight(1)
-
-    if (loopOnce) {
-      nextAction.setLoop(THREE.LoopOnce, 1)
-      nextAction.clampWhenFinished = true
-    } else {
-      nextAction.setLoop(THREE.LoopRepeat, Infinity)
-      nextAction.clampWhenFinished = false
-    }
-
-    if (switchingPixel) {
-      // Avoid cross-fading stepped Px_Eyes_* / Px_Mouth_* scale tracks so LED swaps stay crisp
-      if (prevAction && prevAction !== nextAction) {
-        prevAction.stop()
-      }
-      nextAction.play()
-    } else if (prevAction && prevAction !== nextAction) {
-      nextAction.play()
-      prevAction.crossFadeTo(nextAction, fadeSeconds, false)
-    } else {
-      nextAction.fadeIn(fadeSeconds).play()
-    }
-
-    currentActionRef.current = nextAction
-    activeClipRef.current = name
-    setActiveClipLabel(formatAnimationLabel(name))
-  }
 
   // Coordinate target animationName and one-shot reactions without racing Sleep -> WakeUp -> Idle
   useEffect(() => {
@@ -430,20 +497,20 @@ function Wally3DCanvas({
       lastPlayedNonceRef.current = oneShotTrigger.nonce
       pendingOneShotRef.current = null
       if (oneShotTrigger.name === 'Idle') {
-        playClip('Idle', false, 0.3)
+        playClip('Idle', false, CROSSFADE_SECONDS)
       } else {
-        const fade = oneShotTrigger.name === 'WakeUp' ? 0.14 : 0.25
+        const fade = oneShotTrigger.name === 'WakeUp' ? WAKE_CROSSFADE_SECONDS : REACTION_CROSSFADE_SECONDS
         playClip(oneShotTrigger.name, true, fade)
       }
       return
     }
 
     if (prevBase === 'Sleep' && animationName !== 'Sleep' && animationName !== 'WakeUp') {
-      playClip('WakeUp', true, 0.14)
+      playClip('WakeUp', true, WAKE_CROSSFADE_SECONDS)
     } else if (prevBase !== animationName) {
-      playClip(animationName, false)
+      playClip(resolveLoopingClip(), false, CROSSFADE_SECONDS)
     }
-  }, [animationName, oneShotTrigger])
+  }, [animationName, oneShotTrigger, playClip, resolveLoopingClip])
 
   // Update rim light accent color for current mood
   useEffect(() => {
@@ -460,8 +527,26 @@ function Wally3DCanvas({
   }, [activeSkinId])
 
   async function handleContextCreate(gl: ExpoWebGLRenderingContext) {
+    const contextEpoch = ++contextEpochRef.current
     try {
       if (!mountedRef.current) return
+      // Cancel any previous loop/renderer if GLView recreated its native TextureView surface (e.g. on tab switch)
+      if (frameIdRef.current !== null) {
+        cancelAnimationFrame(frameIdRef.current)
+        frameIdRef.current = null
+      }
+      mixerRef.current?.stopAllAction()
+      faceMixerRef.current?.stopAllAction()
+      if (rendererRef.current) {
+        try {
+          rendererRef.current.dispose()
+        } catch {
+          // Previous EGL context may already be destroyed by Android
+        }
+        rendererRef.current = null
+      }
+      startRenderLoopRef.current = null
+
       const width = Math.max(1, gl.drawingBufferWidth)
       const height = Math.max(1, gl.drawingBufferHeight)
       // Guard against torn-down or uninitialized GL contexts on rapid navigation
@@ -526,13 +611,19 @@ function Wally3DCanvas({
       rimLightRef.current = rimLight
 
       const loaded = await loadWallyGlbModel(modelVariant)
-      if (!mountedRef.current) {
-        renderer.dispose()
+      if (!mountedRef.current || contextEpochRef.current !== contextEpoch) {
+        try {
+          renderer.dispose()
+        } catch {
+          // Ignore if context already disposed
+        }
         return
       }
 
       loadedModelRef.current = loaded
-      scene.add(loaded.pivot)
+      const tiltGroup = new THREE.Group()
+      tiltGroup.add(loaded.pivot)
+      scene.add(tiltGroup)
 
       const shellMats = new Set<THREE.MeshStandardMaterial>()
       const faceMats = new Set<THREE.MeshStandardMaterial>()
@@ -582,25 +673,36 @@ function Wally3DCanvas({
       skinTargetsRef.current = targets
 
       const mixer = new THREE.AnimationMixer(loaded.gltf.scene)
+      const faceMixer = new THREE.AnimationMixer(loaded.gltf.scene)
       mixerRef.current = mixer
+      faceMixerRef.current = faceMixer
+      crossfadeStateRef.current = createCrossfadeState()
+      currentFaceActionRef.current = null
 
       const actionMap = new Map<string, THREE.AnimationAction>()
+      const faceActionMap = new Map<string, THREE.AnimationAction>()
       for (const [name, clip] of loaded.clipsByName.entries()) {
-        actionMap.set(name, mixer.clipAction(clip))
+        const { bodyClip, faceClip } = splitBodyAndFaceClip(clip)
+        actionMap.set(name, mixer.clipAction(bodyClip))
+        if (faceClip) {
+          faceActionMap.set(name, faceMixer.clipAction(faceClip))
+        }
       }
       actionsRef.current = actionMap
+      faceActionsRef.current = faceActionMap
 
       mixer.addEventListener('finished', (event: { action?: THREE.AnimationAction }) => {
-        if (!mountedRef.current) return
-        if (event.action && currentActionRef.current && event.action !== currentActionRef.current) {
+        if (!mountedRef.current || contextEpochRef.current !== contextEpoch) return
+        const activeAction = crossfadeStateRef.current.activeAction
+        if (event.action && activeAction && event.action !== activeAction) {
           return
         }
-        playClip(baseAnimationRef.current, false, CROSSFADE_SECONDS)
+        isPlayingOneShotRef.current = false
+        playClip(resolveLoopingClip(), false, CROSSFADE_SECONDS)
       })
 
       // Start directly in the requested base state (e.g. Sleep when waking on open, or Idle)
-      const initialBase = baseAnimationRef.current
-      playClip(initialBase, false, 0.12)
+      playClip(resolveLoopingClip(), false, 0)
       const queuedOneShot = pendingOneShotRef.current
       if (queuedOneShot && queuedOneShot.nonce !== lastPlayedNonceRef.current && queuedOneShot.name !== 'Idle') {
         setTimeout(() => {
@@ -613,7 +715,7 @@ function Wally3DCanvas({
           ) {
             lastPlayedNonceRef.current = latestPending.nonce
             pendingOneShotRef.current = null
-            const fade = latestPending.name === 'WakeUp' ? 0.14 : CROSSFADE_SECONDS
+            const fade = latestPending.name === 'WakeUp' ? WAKE_CROSSFADE_SECONDS : CROSSFADE_SECONDS
             playClip(latestPending.name, true, fade)
           }
         }, 250)
@@ -627,8 +729,8 @@ function Wally3DCanvas({
       let questionScaleFactor = 0
 
       const renderLoop = () => {
-        if (!mountedRef.current) {
-          renderer.dispose()
+        if (!mountedRef.current || !isFocusedRef.current || contextEpochRef.current !== contextEpoch) {
+          frameIdRef.current = null
           return
         }
 
@@ -637,7 +739,9 @@ function Wally3DCanvas({
         lastTime = now
         elapsed += delta
 
+        stepCrossfadeWeights(crossfadeStateRef.current, delta)
         mixer.update(delta)
+        faceMixer.update(delta)
 
         // Smoothly gate mouth, tears, pixel-LED face, and "?" face based on active animation + overrides
         const activeName = activeClipRef.current
@@ -729,47 +833,46 @@ function Wally3DCanvas({
             loaded.tearRightNode.visible = !wantQuestionFace && tearScaleFactor > 0.015
           }
 
-          // Gate Sleep/WakeUp battery & charger visibility cleanly so 0.001 keyframes never leave specks
-          const showBattery = !wantQuestionFace && shouldShowBattery(activeName)
-          const showCharger = !wantQuestionFace && shouldShowCharger(activeName)
+          // Battery charging props remain hidden across all models and animations
           if (loaded.batteryGroupNode) {
-            loaded.batteryGroupNode.visible = showBattery && loaded.batteryGroupNode.scale.x > 0.02
-            if (!showBattery) {
-              loaded.batteryGroupNode.scale.setScalar(0)
-            }
+            loaded.batteryGroupNode.visible = false
+            loaded.batteryGroupNode.scale.setScalar(0)
           }
           for (const barNode of loaded.batteryBarNodes) {
-            barNode.visible = showBattery && barNode.scale.x > 0.02
+            barNode.visible = false
           }
           if (loaded.chargerRootNode) {
-            loaded.chargerRootNode.visible = showCharger && loaded.chargerRootNode.scale.x > 0.02
-            if (!showCharger) {
-              loaded.chargerRootNode.scale.setScalar(0)
-            }
+            loaded.chargerRootNode.visible = false
+            loaded.chargerRootNode.scale.setScalar(0)
           }
           if (loaded.chargerPlugNode) {
-            loaded.chargerPlugNode.visible = showCharger && loaded.chargerPlugNode.scale.x > 0.02
+            loaded.chargerPlugNode.visible = false
           }
           if (loaded.cableNode) {
-            loaded.cableNode.visible = showCharger && loaded.cableNode.scale.x > 0.02
+            loaded.cableNode.visible = false
           }
           if (loaded.eyeLeftNode) {
-            const hideForSleep = showBattery && loaded.eyeLeftNode.scale.x < 0.02
-            loaded.eyeLeftNode.visible = !wantQuestionFace && !hideForSleep
-            if (!showBattery && !wantQuestionFace && loaded.eyeLeftNode.scale.x < 0.02) {
+            loaded.eyeLeftNode.visible = !wantQuestionFace
+            if (!wantQuestionFace && loaded.eyeLeftNode.scale.x < 0.02) {
               loaded.eyeLeftNode.scale.set(1, 1, 1)
             }
           }
           if (loaded.eyeRightNode) {
-            const hideForSleep = showBattery && loaded.eyeRightNode.scale.x < 0.02
-            loaded.eyeRightNode.visible = !wantQuestionFace && !hideForSleep
-            if (!showBattery && !wantQuestionFace && loaded.eyeRightNode.scale.x < 0.02) {
+            loaded.eyeRightNode.visible = !wantQuestionFace
+            if (!wantQuestionFace && loaded.eyeRightNode.scale.x < 0.02) {
               loaded.eyeRightNode.scale.set(1, 1, 1)
             }
           }
         }
 
-        // Smoothly interpolate accelerometer tilt, horizontal finger drag rotation (Y-axis only), & idle float
+        // Smoothly interpolate DeviceMotion tilt on outer tiltGroup (separated from skeletal & drag rotations)
+        const targetTiltX = THREE.MathUtils.clamp(tiltRef.current.x, -0.4, 0.4)
+        const targetTiltY = THREE.MathUtils.clamp(tiltRef.current.y, -0.4, 0.4)
+        const tiltLerp = Math.min(1, delta * 8)
+        tiltGroup.rotation.x = THREE.MathUtils.lerp(tiltGroup.rotation.x, targetTiltX, tiltLerp)
+        tiltGroup.rotation.y = THREE.MathUtils.lerp(tiltGroup.rotation.y, targetTiltY, tiltLerp)
+
+        // Smoothly interpolate horizontal finger drag rotation (Y-axis only), question-face tilt, & idle float
         const vel = dragVelocity.get()
         if (Math.abs(vel) > 0.0004) {
           dragYawTarget.set(dragYawTarget.get() + vel)
@@ -778,10 +881,8 @@ function Wally3DCanvas({
         dragYawCurrentRef.current += (dragYawTarget.get() - dragYawCurrentRef.current) * 0.18
 
         const targetTiltZ = wantQuestionFace ? 0.065 : 0
-        const targetRotationY = tiltTargetRef.current.y + dragYawCurrentRef.current
-        loaded.pivot.rotation.y += (targetRotationY - loaded.pivot.rotation.y) * 0.14
-        loaded.pivot.rotation.x += (tiltTargetRef.current.x - loaded.pivot.rotation.x) * 0.08
-        loaded.pivot.rotation.z += (targetTiltZ - loaded.pivot.rotation.z) * 0.12
+        loaded.pivot.rotation.y = THREE.MathUtils.lerp(loaded.pivot.rotation.y, dragYawCurrentRef.current, 0.14)
+        loaded.pivot.rotation.z = THREE.MathUtils.lerp(loaded.pivot.rotation.z, targetTiltZ, 0.12)
         loaded.pivot.position.y = Math.sin(elapsed * 2.0) * 0.04
 
         renderer.render(scene, camera)
@@ -790,7 +891,20 @@ function Wally3DCanvas({
         frameIdRef.current = requestAnimationFrame(renderLoop)
       }
 
-      renderLoop()
+      const startRenderLoop = () => {
+        if (
+          !mountedRef.current ||
+          !isFocusedRef.current ||
+          contextEpochRef.current !== contextEpoch ||
+          frameIdRef.current !== null
+        ) {
+          return
+        }
+        lastTime = Date.now()
+        renderLoop()
+      }
+      startRenderLoopRef.current = startRenderLoop
+      startRenderLoop()
     } catch (error) {
       console.warn('Wally3DView error:', error)
       if (mountedRef.current) {
@@ -822,58 +936,58 @@ function Wally3DCanvas({
           style={{ width: '100%', height, backgroundColor: 'transparent' }}
         />
 
-      {!isModelReady && !loadError ? (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: 0,
-            right: 0,
-            bottom: 0,
-            left: 0,
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-          }}
-        >
-          <Spinner color={tintColor} size="lg" />
-          <Text className="font-normal text-xs text-muted">Waking Wally 3D...</Text>
-        </View>
-      ) : null}
-
-      {loadError ? (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: 0,
-            right: 0,
-            bottom: 0,
-            left: 0,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: 24,
-          }}
-        >
-          <Text className="font-normal text-center text-xs text-red-500">{loadError}</Text>
-        </View>
-      ) : null}
-
-      {showDebugChips ? (
-        <>
-          <View pointerEvents="none" style={{ position: 'absolute', bottom: 12, left: 12 }}>
-            <Chip color="default" size="sm" variant="soft">
-              <Chip.Label>{`Anim: ${activeClipLabel}`}</Chip.Label>
-            </Chip>
+        {!isModelReady && !loadError ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+            }}
+          >
+            <Spinner color={tintColor} size="lg" />
+            <Text className="font-normal text-xs text-muted">Waking Wally 3D...</Text>
           </View>
+        ) : null}
 
-          <View pointerEvents="none" style={{ position: 'absolute', bottom: 12, right: 12 }}>
-            <Chip color="default" size="sm" variant="soft">
-              <Chip.Label>Tap Wally</Chip.Label>
-            </Chip>
+        {loadError ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingHorizontal: 24,
+            }}
+          >
+            <Text className="font-normal text-center text-xs text-red-500">{loadError}</Text>
           </View>
-        </>
-      ) : null}
+        ) : null}
+
+        {showDebugChips ? (
+          <>
+            <View pointerEvents="none" style={{ position: 'absolute', bottom: 12, left: 12 }}>
+              <Chip color="default" size="sm" variant="soft">
+                <Chip.Label>{`Anim: ${activeClipLabel}`}</Chip.Label>
+              </Chip>
+            </View>
+
+            <View pointerEvents="none" style={{ position: 'absolute', bottom: 12, right: 12 }}>
+              <Chip color="default" size="sm" variant="soft">
+                <Chip.Label>Tap Wally</Chip.Label>
+              </Chip>
+            </View>
+          </>
+        ) : null}
       </View>
     </GestureDetector>
   )

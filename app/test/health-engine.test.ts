@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { classifyHoldingTier, evaluateWalletHealth } from '@/features/caretaker/health-engine'
 import { buildDialogueChipReply, resolveCaretakerMood } from '@/features/caretaker/mood-mapper'
 import {
+  pickCompanionTapReaction,
   pickReactionAnimation,
   resolveWallyAnimation,
   shouldShowMouth,
@@ -289,7 +290,7 @@ describe('health-engine & mood-mapper', () => {
     ).toBe('Mixamo_Nervously_Look_Around')
     expect(
       resolveWallyAnimation({ mood: 'sleeping', healthScore: 100, isScanningOrLoading: false, activeChip: null }),
-    ).toBe('Sleep')
+    ).toBe('Wally_Idle')
     expect(
       resolveWallyAnimation({ mood: 'happy', healthScore: 100, isScanningOrLoading: false, activeChip: null }),
     ).toBe('Mixamo_Happy_Idle')
@@ -305,6 +306,10 @@ describe('health-engine & mood-mapper', () => {
     expect(pickReactionAnimation(0)).toBe('Wally_Hello')
     expect(pickReactionAnimation(1)).toBe('Idle')
     expect(pickReactionAnimation(2)).toBe('Wally_Hello')
+    expect(pickCompanionTapReaction(0)).toBe('Wally_Hello')
+    expect(pickCompanionTapReaction(1)).toBe('Mixamo_Acknowledging')
+    expect(pickCompanionTapReaction(2)).toBe('Happy')
+    expect(pickCompanionTapReaction(5)).toBe('Mixamo_Excited')
     expect(shouldShowMouth('Idle')).toBe(false)
     expect(shouldShowMouth('Sleep')).toBe(false)
     expect(shouldShowMouth('Happy')).toBe(true)

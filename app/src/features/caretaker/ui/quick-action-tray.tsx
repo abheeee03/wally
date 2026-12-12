@@ -203,16 +203,24 @@ export function QuickActionTray({
   isDark,
   isScanning,
   briefSignal,
+  emptyCount,
+  reclaimableSol,
+  fearAndGreedValue,
   onPressBriefMe,
-  onPressPlaceholder,
+  onPressSweepRent,
+  onPressMarketPulse,
   onClose,
 }: {
   visible: boolean
   isDark: boolean
   isScanning: boolean
   briefSignal: BriefSignalSummary
+  emptyCount: number
+  reclaimableSol: number
+  fearAndGreedValue: number | null
   onPressBriefMe: () => void
-  onPressPlaceholder: (label: string) => void
+  onPressSweepRent: () => void
+  onPressMarketPulse: () => void
   onClose: () => void
 }) {
   const [measuredHeight, setMeasuredHeight] = useState(DEFAULT_TRAY_HEIGHT)
@@ -259,6 +267,7 @@ export function QuickActionTray({
   const accentColor = useCSSVariable('--accent') as string
   const briefAccent = briefSignal.hasRisk ? '#F59E0B' : accentColor
   const pulseColor = briefSignal.hasRisk ? '#EF4444' : accentColor
+  const hasRent = emptyCount > 0
 
   return (
     <Animated.View pointerEvents={visible ? 'auto' : 'none'} style={trayAnimatedStyle}>
@@ -304,26 +313,30 @@ export function QuickActionTray({
           />
 
           <StaggeredActionButton
-            accentColor="#64748B"
-            badgeText="Soon"
-            icon="flash-outline"
+            accentColor={hasRent ? '#10B981' : accentColor}
+            badgeText={hasRent ? `+${reclaimableSol.toFixed(3)}` : 'Check-In'}
+            icon="flash"
             index={1}
             isDark={isDark}
-            onPress={() => onPressPlaceholder('Sweep Rent')}
-            subtitle="Auto vacuum"
+            isPrimary={hasRent}
+            onPress={onPressSweepRent}
+            pulseColor="#10B981"
+            showPulseDot={hasRent}
+            subtitle={hasRent ? `${emptyCount} empty ATAs` : 'Zero rent stuck'}
             title="Sweep Rent"
             visible={visible}
           />
 
           <StaggeredActionButton
-            accentColor="#64748B"
-            badgeText="Soon"
-            icon="shield-outline"
+            accentColor={accentColor}
+            badgeText={fearAndGreedValue !== null ? `F&G ${fearAndGreedValue}` : 'Live'}
+            icon="pulse"
             index={2}
             isDark={isDark}
-            onPress={() => onPressPlaceholder('Bag Guard')}
-            subtitle="Live alerts"
-            title="Bag Guard"
+            isPrimary
+            onPress={onPressMarketPulse}
+            subtitle="Pulse & vitals"
+            title="Overview"
             visible={visible}
           />
         </View>

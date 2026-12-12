@@ -37,11 +37,17 @@ describe('wally 3D GLB models & pixel-LED animations', () => {
       expect(isPixelClip(name)).toBe(false)
     }
     expect(formatAnimationLabel('Wally_Hello')).toBe('Hello')
+    expect(formatAnimationLabel('Wally_Tilt_Right')).toBe('Tilt Right')
+    expect(formatAnimationLabel('Wally_Tilt_Left')).toBe('Tilt Left')
+    expect(formatAnimationLabel('Wally_Shake_Mad')).toBe('Shake Mad')
     expect(formatAnimationLabel('Mixamo_Twist_Dance')).toBe('Twist Dance')
+    expect(isPixelClip('Wally_Tilt_Right')).toBe(true)
+    expect(isPixelClip('Wally_Tilt_Left')).toBe(true)
+    expect(isPixelClip('Wally_Shake_Mad')).toBe(true)
   })
 
   for (const fileName of modelFiles) {
-    it(`${fileName} contains all 23 animations (including Wally_Idle), Px_Face_Root, 20 Px_* meshes, and Bot_Charger_Root`, () => {
+    it(`${fileName} contains all 26 animations (including Wally_Idle, Wally_Tilt_*, Wally_Shake_Mad), Px_Face_Root, 20 Px_* meshes, and Bot_Charger_Root`, () => {
       const gltf = readGlbJson(path.join(modelsDir, fileName))
       const animNames = gltf.animations.map((a) => a.name)
       const nodeNames = new Set(gltf.nodes.map((n) => n.name).filter(Boolean))

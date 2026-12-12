@@ -30,14 +30,15 @@ const DEMO_CYCLE: WallyAnimationName[] = [
   'Mixamo_Nervously_Look_Around',
   'Mixamo_Sad_Idle',
   'Idle',
-  'Sleep',
 ]
+
+const CLASSIC_DISPLAY_ANIMS = WALLY_LEGACY_ANIMATION_NAMES.filter((anim) => anim !== 'Sleep' && anim !== 'WakeUp')
 
 const MOOD_PRESETS: { mood: WallyMood; anim: WallyAnimationName; label: string }[] = [
   { mood: 'happy', anim: 'Mixamo_Happy_Idle', label: 'Happy' },
   { mood: 'alert', anim: 'Mixamo_Nervously_Look_Around', label: 'Alert' },
   { mood: 'worried', anim: 'Mixamo_Sad_Idle', label: 'Worried' },
-  { mood: 'sleeping', anim: 'Sleep', label: 'Sleeping' },
+  { mood: 'sleeping', anim: 'Wally_Idle', label: 'Calm' },
   { mood: 'celebrating', anim: 'Mixamo_Excited', label: 'Celebrating' },
 ]
 
@@ -203,12 +204,12 @@ export default function ExpressionsScreen() {
           <AnimatedNumber
             className="text-sm font-bold text-foreground"
             format={{ maximumFractionDigits: 0 }}
-            value={WALLY_LEGACY_ANIMATION_NAMES.length}
+            value={CLASSIC_DISPLAY_ANIMS.length}
           />
           <Text className="text-sm font-bold text-foreground">)</Text>
         </View>
         <View className="flex-row flex-wrap gap-2">
-          {WALLY_LEGACY_ANIMATION_NAMES.map((anim) => {
+          {CLASSIC_DISPLAY_ANIMS.map((anim) => {
             const isSelected = selectedAnim === anim
             return (
               <Button
