@@ -1,5 +1,4 @@
 import Constants from 'expo-constants'
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { useStore } from '@nanostores/react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useRouter } from 'expo-router'
@@ -10,7 +9,13 @@ import { Switch } from 'heroui-native/switch'
 import { Text, View } from 'react-native'
 import { useCSSVariable } from 'uniwind'
 
-import { CustomizeIcon } from '@/components/icons/customize'
+import {
+  DuotoneCloudIcon,
+  DuotoneCompassIcon,
+  DuotoneFeaturedIcon,
+  DuotoneNextIcon,
+  DuotonePhoneIcon,
+} from '@/components/icons/duotone'
 import { $demoWalletEnabled, DEMO_TRENCH_WALLET_ADDRESS, setDemoWalletEnabled } from '@/features/caretaker/demo-wallet'
 import {
   $arcUnlocked,
@@ -29,7 +34,11 @@ import packageJson from '../../../package.json'
 export function SettingsFeatureEntry() {
   const router = useRouter()
   const wallet = useMobileWallet()
-  const tintColor = useCSSVariable('--accent') as string
+  const [foregroundColor, mutedColor, surfaceSecondaryColor] = useCSSVariable([
+    '--foreground',
+    '--muted',
+    '--surface-secondary',
+  ]) as [string, string, string]
   const isDemoEnabled = useStore($demoWalletEnabled)
   const wallySkinId = useStore($wallySkin)
   const arcUnlocked = useStore($arcUnlocked)
@@ -57,9 +66,9 @@ export function SettingsFeatureEntry() {
               <ListGroup.ItemPrefix>
                 <View
                   className="h-9 w-9 items-center justify-center rounded-xl"
-                  style={{ backgroundColor: `${tintColor}18` }}
+                  style={{ backgroundColor: surfaceSecondaryColor }}
                 >
-                  <Ionicons color={tintColor} name="flask-outline" size={20} />
+                  <DuotoneCompassIcon color={foregroundColor} size={20} />
                 </View>
               </ListGroup.ItemPrefix>
               <ListGroup.ItemContent>
@@ -90,9 +99,9 @@ export function SettingsFeatureEntry() {
               <ListGroup.ItemPrefix>
                 <View
                   className="h-9 w-9 items-center justify-center rounded-xl"
-                  style={{ backgroundColor: `${tintColor}18` }}
+                  style={{ backgroundColor: surfaceSecondaryColor }}
                 >
-                  <CustomizeIcon color={tintColor} size={20} />
+                  <DuotoneFeaturedIcon color={foregroundColor} size={20} />
                 </View>
               </ListGroup.ItemPrefix>
               <ListGroup.ItemContent>
@@ -110,7 +119,7 @@ export function SettingsFeatureEntry() {
                     }}
                   />
                   <Text className="text-xs font-semibold text-muted">{wallySkinOption.label}</Text>
-                  <Ionicons color={tintColor} name="chevron-forward" size={18} />
+                  <DuotoneNextIcon color={mutedColor} size={18} />
                 </View>
               </ListGroup.ItemSuffix>
             </ListGroup.Item>
@@ -125,9 +134,9 @@ export function SettingsFeatureEntry() {
               <ListGroup.ItemPrefix>
                 <View
                   className="h-9 w-9 items-center justify-center rounded-xl"
-                  style={{ backgroundColor: `${tintColor}18` }}
+                  style={{ backgroundColor: surfaceSecondaryColor }}
                 >
-                  <Ionicons color={tintColor} name="grid-outline" size={20} />
+                  <DuotonePhoneIcon color={foregroundColor} size={20} />
                 </View>
               </ListGroup.ItemPrefix>
               <ListGroup.ItemContent>
@@ -137,7 +146,7 @@ export function SettingsFeatureEntry() {
                 </ListGroup.ItemDescription>
               </ListGroup.ItemContent>
               <ListGroup.ItemSuffix>
-                <Ionicons color={tintColor} name="chevron-forward" size={18} />
+                <DuotoneNextIcon color={mutedColor} size={18} />
               </ListGroup.ItemSuffix>
             </ListGroup.Item>
 
@@ -147,9 +156,9 @@ export function SettingsFeatureEntry() {
               <ListGroup.ItemPrefix>
                 <View
                   className="h-9 w-9 items-center justify-center rounded-xl"
-                  style={{ backgroundColor: `${tintColor}18` }}
+                  style={{ backgroundColor: surfaceSecondaryColor }}
                 >
-                  <Ionicons color={tintColor} name="server-outline" size={20} />
+                  <DuotoneCloudIcon color={foregroundColor} size={20} />
                 </View>
               </ListGroup.ItemPrefix>
               <ListGroup.ItemContent>
@@ -157,7 +166,7 @@ export function SettingsFeatureEntry() {
                 <ListGroup.ItemDescription>RPC and wallet authorization target</ListGroup.ItemDescription>
               </ListGroup.ItemContent>
               <ListGroup.ItemSuffix>
-                <Ionicons color={tintColor} name="chevron-forward" size={18} />
+                <DuotoneNextIcon color={mutedColor} size={18} />
               </ListGroup.ItemSuffix>
             </ListGroup.Item>
           </ListGroup>

@@ -6,6 +6,7 @@ import {
   DEFAULT_ALERT_PREFS,
   getAlertState,
   setAlertState,
+  updateAlertState,
   wipeAlertState,
 } from '../src/features/notifications/alert-state'
 import {
@@ -295,5 +296,131 @@ describe('notifications diff-engine & anti-spam', () => {
     await wipeAlertState()
     expect(AsyncStorage.removeItem).toHaveBeenCalled()
     expect((await getAlertState(DAY_NOON_MS)).knownRiskMints).toEqual([])
+  })
+
+  it('preserves suppressed thin-pool, drawdown, and rent alerts until Quiet Hours / priority gates lift', () => {
+    // Thin pool + new empty accounts appear during Quiet Hours
+    const nightRes = evaluateAlertDiff({
+      address: WALLET_ADDR,
+      prevState: createDefaultAlertState(NIGHT_QUIET_MS),
+      prefs: DEFAULT_ALERT_PREFS,
+      walletSummary: makeWallet(15_800),
+      rentScan: {
+        emptyAccounts: [],
+        emptyAccountCount: 4,
+        reclaimableLamports: 8_000_000,
+        reclaimableSol: 0.008,
+      },
+      marketPulse: SAMPLE_PULSE,
+      articles: [],
+      nowMs: NIGHT_QUIET_MS,
+    })
+
+    expect(nightRes.emittedAlert).toBeNull()
+    expect(nightRes.suppressedReason).toContain('Quiet Hours')
+    // Must NOT mark SMOG as already alerted or 4 accounts as already seen
+    expect(nightRes.nextState.knownRiskMints).toEqual([])
+    expect(nightRes.nextState.lastEmptyAccountCount).toBe(0)
+
+    // Morning arrives: Risk fires first, Rent still stays pending
+    const morningRisk = evaluateAlertDiff({
+      address: WALLET_ADDR,
+      prevState: nightRes.nextState,
+      prefs: DEFAULT_ALERT_PREFS,
+      walletSummary: makeWallet(15_800),
+      rentScan: {
+        emptyAccounts: [],
+        emptyAccountCount: 4,
+        reclaimableLamports: 8_000_000,
+        reclaimableSol: 0.008,
+      },
+      marketPulse: SAMPLE_PULSE,
+      articles: [],
+      nowMs: DAY_NOON_MS,
+    })
+
+    expect(morningRisk.emittedAlert?.channelId).toBe('caretaker-risk')
+    expect(morningRisk.nextState.knownRiskMints).toContain('SmogMint1111111111111111111111111111111111')
+    expect(morningRisk.nextState.lastEmptyAccountCount).toBe(0)
+
+    // Next wake: Rent fires now that Risk already fired
+    const nextWakeRent = evaluateAlertDiff({
+      address: WALLET_ADDR,
+      prevState: morningRisk.nextState,
+      prefs: DEFAULT_ALERT_PREFS,
+      walletSummary: makeWallet(15_800),
+      rentScan: {
+        emptyAccounts: [],
+        emptyAccountCount: 4,
+        reclaimableLamports: 8_000_000,
+        reclaimableSol: 0.008,
+      },
+      marketPulse: SAMPLE_PULSE,
+      articles: [],
+      nowMs: DAY_NOON_MS + 60_000,
+    })
+
+    expect(nextWakeRent.emittedAlert?.channelId).toBe('rent-found')
+    expect(nextWakeRent.nextState.lastEmptyAccountCount).toBe(4)
+  })
+
+  it('flags drained $0 liquidity pools and omits Audit Token category on portfolio-wide drawdown alerts', () => {
+    const drained = evaluateAlertDiff({
+      address: WALLET_ADDR,
+      prevState: createDefaultAlertState(DAY_NOON_MS),
+      prefs: DEFAULT_ALERT_PREFS,
+      walletSummary: makeWallet(0),
+      rentScan: null,
+      marketPulse: SAMPLE_PULSE,
+      articles: [],
+      nowMs: DAY_NOON_MS,
+    })
+    expect(drained.emittedAlert?.channelId).toBe('caretaker-risk')
+    expect(drained.emittedAlert?.categoryId).toBe('caretaker-risk')
+    expect(drained.emittedAlert?.body).toContain('$0 (drained)')
+
+    const baseline = {
+      ...createDefaultAlertState(DAY_NOON_MS),
+      walletAddress: WALLET_ADDR,
+      lastPortfolioUsd: 250,
+      lastUnrealizedPnlUsd: 0,
+    }
+    const drawdownQuiet = evaluateAlertDiff({
+      address: WALLET_ADDR,
+      prevState: baseline,
+      prefs: DEFAULT_ALERT_PREFS,
+      walletSummary: makeWallet(120_000, -50),
+      rentScan: null,
+      marketPulse: SAMPLE_PULSE,
+      articles: [],
+      nowMs: NIGHT_QUIET_MS,
+    })
+    expect(drawdownQuiet.emittedAlert).toBeNull()
+    expect(drawdownQuiet.nextState.lastUnrealizedPnlUsd).toBe(0)
+
+    const drawdownMorning = evaluateAlertDiff({
+      address: WALLET_ADDR,
+      prevState: drawdownQuiet.nextState,
+      prefs: DEFAULT_ALERT_PREFS,
+      walletSummary: makeWallet(120_000, -50),
+      rentScan: null,
+      marketPulse: SAMPLE_PULSE,
+      articles: [],
+      nowMs: DAY_NOON_MS,
+    })
+    expect(drawdownMorning.emittedAlert?.channelId).toBe('caretaker-risk')
+    expect(drawdownMorning.emittedAlert?.categoryId).toBeUndefined()
+    expect(drawdownMorning.emittedAlert?.url).toBe('wally://portfolio')
+  })
+
+  it('serializes concurrent updateAlertState calls without clobbering fields', async () => {
+    await wipeAlertState()
+    await Promise.all([
+      updateAlertState((prev) => ({ ...prev, streakDays: 4 }), DAY_NOON_MS),
+      updateAlertState((prev) => ({ ...prev, lastEmptyAccountCount: 9 }), DAY_NOON_MS),
+    ])
+    const finalState = await getAlertState(DAY_NOON_MS)
+    expect(finalState.streakDays).toBe(4)
+    expect(finalState.lastEmptyAccountCount).toBe(9)
   })
 })

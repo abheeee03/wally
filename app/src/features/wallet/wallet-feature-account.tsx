@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { Account } from '@wallet-ui/react-native-kit'
 import { Card } from 'heroui-native/card'
 import { Chip } from 'heroui-native/chip'
@@ -6,7 +5,7 @@ import { useToast } from 'heroui-native/toast'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 
-import { LeftArrowWithDoor } from '@/components/icons/other-icons'
+import { DuotoneBackIcon, DuotoneWalletIcon } from '@/components/icons/duotone'
 import { useCSSVariable } from 'uniwind'
 import { useStore } from '@nanostores/react'
 import { useGetPrimarySkrDomain } from '@/features/wallet/data-access/use-get-primary-skr-domain'
@@ -20,7 +19,7 @@ const WALLET_DISCONNECT_TOAST_ID = 'wallet-disconnect-error'
 
 export function WalletFeatureAccount({ account, disconnect }: { account: Account; disconnect: () => Promise<void> }) {
   const label = account.label ?? 'Mobile wallet'
-  const tintColor = useCSSVariable('--accent') as string
+  const foregroundColor = useCSSVariable('--foreground') as string
   const { toast } = useToast()
   const [isDisconnecting, setIsDisconnecting] = useState(false)
   const { data: skrDomain } = useGetPrimarySkrDomain(account.address)
@@ -55,7 +54,7 @@ export function WalletFeatureAccount({ account, disconnect }: { account: Account
   return (
     <Card className="gap-2 p-5">
       <View className="flex-row items-center gap-2">
-        <Ionicons color={tintColor} name="wallet-outline" size={22} />
+        <DuotoneWalletIcon color={foregroundColor} size={22} />
         <Card.Title className="flex-1 text-xl font-bold">{label}</Card.Title>
         <Pressable
           accessibilityLabel="Disconnect wallet"
@@ -64,7 +63,7 @@ export function WalletFeatureAccount({ account, disconnect }: { account: Account
           disabled={isDisconnecting}
           onPress={() => void handleDisconnect()}
         >
-          <LeftArrowWithDoor color={tintColor} size={18} />
+          <DuotoneBackIcon color={foregroundColor} size={18} />
         </Pressable>
       </View>
       <Card.Description className="leading-relaxed">

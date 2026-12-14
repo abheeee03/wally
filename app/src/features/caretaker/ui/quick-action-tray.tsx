@@ -1,5 +1,4 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
-import { type ComponentProps, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, {
   Easing,
@@ -14,9 +13,8 @@ import Animated, {
 
 import { useCSSVariable } from 'uniwind'
 
+import { DuotoneIcon, type DuotoneIconName, DuotoneRemoveIcon } from '@/components/icons/duotone'
 import type { BriefSignalSummary } from '@/features/caretaker/brief-me'
-
-type IoniconName = ComponentProps<typeof Ionicons>['name']
 
 const DEFAULT_TRAY_HEIGHT = 148
 
@@ -93,7 +91,7 @@ function StaggeredActionButton({
   index: number
   title: string
   subtitle: string
-  icon: IoniconName
+  icon: DuotoneIconName
   accentColor: string
   isDark: boolean
   isPrimary?: boolean
@@ -156,7 +154,7 @@ function StaggeredActionButton({
               backgroundColor: isPrimary ? `${accentColor}1E` : isDark ? '#1F2028' : '#EDF2F7',
             }}
           >
-            <Ionicons color={isPrimary ? accentColor : isDark ? '#71717A' : '#94A3B8'} name={icon} size={17} />
+            <DuotoneIcon color={isPrimary ? accentColor : isDark ? '#71717A' : '#94A3B8'} name={icon} size={17} />
           </View>
 
           {showPulseDot && pulseColor ? (
@@ -209,6 +207,7 @@ export function QuickActionTray({
   onPressBriefMe,
   onPressSweepRent,
   onPressMarketPulse,
+  onPressGuard,
   onClose,
 }: {
   visible: boolean
@@ -221,6 +220,7 @@ export function QuickActionTray({
   onPressBriefMe: () => void
   onPressSweepRent: () => void
   onPressMarketPulse: () => void
+  onPressGuard?: () => void
   onClose: () => void
 }) {
   const [measuredHeight, setMeasuredHeight] = useState(DEFAULT_TRAY_HEIGHT)
@@ -285,21 +285,41 @@ export function QuickActionTray({
             choose action
           </Text>
 
-          <Pressable
-            accessibilityLabel="Close quick actions"
-            accessibilityRole="button"
-            className="rounded-full p-1"
-            hitSlop={8}
-            onPress={onClose}
-          >
-            <Ionicons color={isDark ? '#71717A' : '#64748B'} name="close-circle-outline" size={18} />
-          </Pressable>
+          <View className="flex-row items-center gap-2">
+            {onPressGuard ? (
+              <Pressable
+                accessibilityLabel="Open Guard alerts settings"
+                accessibilityRole="button"
+                className="flex-row items-center gap-1 rounded-full border px-2 py-0.5"
+                onPress={onPressGuard}
+                style={{
+                  borderColor: isDark ? '#27272A' : '#CBD5E1',
+                  backgroundColor: isDark ? '#18181B' : '#F8FAFC',
+                }}
+              >
+                <DuotoneIcon color={accentColor} name="alerts" size={12} />
+                <Text className="text-[11px] font-semibold" style={{ color: isDark ? '#E4E4E7' : '#334155' }}>
+                  Guard
+                </Text>
+              </Pressable>
+            ) : null}
+
+            <Pressable
+              accessibilityLabel="Close quick actions"
+              accessibilityRole="button"
+              className="rounded-full p-1"
+              hitSlop={8}
+              onPress={onClose}
+            >
+              <DuotoneRemoveIcon color={isDark ? '#71717A' : '#64748B'} size={18} />
+            </Pressable>
+          </View>
         </View>
 
         <View className="flex-row" style={{ gap: 10 }}>
           <StaggeredActionButton
             accentColor={briefAccent}
-            icon={briefSignal.hasRisk ? 'flame' : 'sparkles'}
+            icon={briefSignal.hasRisk ? 'alerts' : 'featured'}
             index={0}
             isBusy={isScanning}
             isDark={isDark}
@@ -315,7 +335,7 @@ export function QuickActionTray({
           <StaggeredActionButton
             accentColor={hasRent ? '#10B981' : accentColor}
             badgeText={hasRent ? `+${reclaimableSol.toFixed(3)}` : 'Check-In'}
-            icon="flash"
+            icon="instant"
             index={1}
             isDark={isDark}
             isPrimary={hasRent}
@@ -330,7 +350,7 @@ export function QuickActionTray({
           <StaggeredActionButton
             accentColor={accentColor}
             badgeText={fearAndGreedValue !== null ? `F&G ${fearAndGreedValue}` : 'Live'}
-            icon="pulse"
+            icon="compass"
             index={2}
             isDark={isDark}
             isPrimary

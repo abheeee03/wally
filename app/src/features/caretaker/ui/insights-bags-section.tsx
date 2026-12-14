@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { Alert } from 'heroui-native/alert'
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
@@ -12,7 +11,14 @@ import { Image, Linking, StyleSheet, Text, View } from 'react-native'
 import { useCSSVariable } from 'uniwind'
 
 import { AnimatedRelativeTime } from '@/components/animated-number'
-import { ArrowUpRight, Refresh } from '@/components/icons/other-icons'
+import {
+  DuotoneDownloadIcon,
+  DuotoneIcon,
+  type DuotoneIconName,
+  DuotoneMessagesIcon,
+  DuotoneNextIcon,
+  DuotoneUpIcon,
+} from '@/components/icons/duotone'
 import type { BagCoinFilter, BagInsightItem } from '@/features/caretaker/insights-engine'
 import { triggerChipHaptic } from '@/features/caretaker/lib/feedback'
 import type { CryptoNewsItem } from '@/services/proxy-client'
@@ -75,7 +81,7 @@ function NewsArticleCard({
               backgroundColor: isDark ? '#1F2937' : '#EFF6FF',
             }}
           >
-            <Ionicons color={tintColor} name="newspaper-outline" size={22} />
+            <DuotoneMessagesIcon color={isDark ? '#E4E4E7' : '#0F172A'} size={22} />
           </View>
         )}
 
@@ -91,7 +97,7 @@ function NewsArticleCard({
           </View>
         </View>
 
-        <ArrowUpRight color={isDark ? '#71717A' : '#94A3B8'} size={16} />
+        <DuotoneUpIcon color={isDark ? '#71717A' : '#94A3B8'} size={16} />
       </Card>
     </PressableFeedback>
   )
@@ -205,7 +211,11 @@ export function InsightsBagsSection({
   tintColor: string
 }) {
   const [newsTab, setNewsTab] = useState<NewsTab>('bags')
-  const [primaryColor, borderColor] = useCSSVariable(['--surface', '--border']) as [string, string]
+  const [primaryColor, borderColor, foregroundColor] = useCSSVariable(['--surface', '--border', '--foreground']) as [
+    string,
+    string,
+    string,
+  ]
   const cardSurface = {
     backgroundColor: primaryColor,
     borderColor: isDark ? borderColor : '#FFFFFF',
@@ -226,12 +236,8 @@ export function InsightsBagsSection({
 
         <View style={{ gap: 10 }}>
           {insights.map((insight) => {
-            const iconName =
-              insight.tone === 'warning'
-                ? 'warning-outline'
-                : insight.tone === 'positive'
-                  ? 'trending-up-outline'
-                  : 'analytics-outline'
+            const iconName: DuotoneIconName =
+              insight.tone === 'warning' ? 'alerts' : insight.tone === 'positive' ? 'up' : 'compass'
             const iconColor =
               insight.tone === 'warning' ? '#D97706' : insight.tone === 'positive' ? '#059669' : tintColor
 
@@ -256,19 +262,16 @@ export function InsightsBagsSection({
                             : '#E0F2FE',
                   }}
                 >
-                  <Ionicons color={iconColor} name={iconName} size={18} />
+                  <DuotoneIcon color={iconColor} name={iconName} size={18} />
                 </View>
                 <View className="flex-1 gap-0.5">
                   <Card.Title className="text-sm font-bold">{insight.title}</Card.Title>
                   <Card.Description className="text-xs leading-4">{insight.detail}</Card.Description>
                 </View>
                 {insight.inspectMint ? (
-                  <Ionicons
-                    color={isDark ? '#71717A' : '#94A3B8'}
-                    name="chevron-forward"
-                    size={16}
-                    style={{ marginTop: 8 }}
-                  />
+                  <View style={{ marginTop: 8 }}>
+                    <DuotoneNextIcon color={isDark ? '#71717A' : '#94A3B8'} size={16} />
+                  </View>
                 ) : null}
               </Card>
             )
@@ -319,7 +322,7 @@ export function InsightsBagsSection({
             size="sm"
             variant="ghost"
           >
-            <Refresh color={tintColor} size={16} />
+            <DuotoneDownloadIcon color={foregroundColor} size={16} />
           </Button>
         </View>
 

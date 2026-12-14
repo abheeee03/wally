@@ -26,7 +26,7 @@ export default function WalletLayout() {
           headerTitle: () => (
             <ShellUiHeaderTitle
               foregroundColor={foregroundColor}
-              icon="sparkles-outline"
+              icon="featured"
               tintColor={tintColor}
               title="Wally Brief"
             />
@@ -40,7 +40,7 @@ export default function WalletLayout() {
           headerTitle: () => (
             <ShellUiHeaderTitle
               foregroundColor={foregroundColor}
-              icon="pie-chart-outline"
+              icon="secure"
               tintColor={tintColor}
               title="Portfolio Health"
             />
@@ -55,7 +55,7 @@ export default function WalletLayout() {
           headerTitle: () => (
             <ShellUiHeaderTitle
               foregroundColor={foregroundColor}
-              icon="flame-outline"
+              icon="instant"
               tintColor={tintColor}
               title="Reclaim Rent"
             />
@@ -70,7 +70,7 @@ export default function WalletLayout() {
           headerTitle: () => (
             <ShellUiHeaderTitle
               foregroundColor={foregroundColor}
-              icon="time-outline"
+              icon="compass"
               tintColor={tintColor}
               title="Activity"
             />

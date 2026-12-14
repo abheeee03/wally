@@ -6,10 +6,7 @@ import { useEffect, useRef } from 'react'
 
 import { $demoWalletEnabled } from '@/features/caretaker/demo-wallet'
 import { setArcUnlocked } from '@/features/caretaker/wally-appearance'
-import {
-  syncSeekerEntitlementForWallet,
-  verifyWalletSeekerOwnership,
-} from '@/features/wallet/seeker-verification'
+import { syncSeekerEntitlementForWallet, verifyWalletSeekerOwnership } from '@/features/wallet/seeker-verification'
 
 const SEEKER_UNLOCK_TOAST_ID = 'wally-seeker-arc-unlocked'
 const POST_ONBOARDING_VERIFY_DELAY_MS = 450

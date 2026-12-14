@@ -16,12 +16,7 @@ export default function SettingsLayout() {
         name="index"
         options={{
           headerTitle: () => (
-            <ShellUiHeaderTitle
-              foregroundColor={foregroundColor}
-              icon="settings-outline"
-              tintColor={tintColor}
-              title="Settings"
-            />
+            <ShellUiHeaderTitle foregroundColor={foregroundColor} icon="key" tintColor={tintColor} title="Settings" />
           ),
           title: 'Settings',
         }}
@@ -30,12 +25,7 @@ export default function SettingsLayout() {
         name="cluster"
         options={{
           headerTitle: () => (
-            <ShellUiHeaderTitle
-              foregroundColor={foregroundColor}
-              icon="server-outline"
-              tintColor={tintColor}
-              title="Cluster"
-            />
+            <ShellUiHeaderTitle foregroundColor={foregroundColor} icon="cloud" tintColor={tintColor} title="Cluster" />
           ),
           title: 'Cluster',
         }}
@@ -46,7 +36,7 @@ export default function SettingsLayout() {
           headerTitle: () => (
             <ShellUiHeaderTitle
               foregroundColor={foregroundColor}
-              icon="grid-outline"
+              icon="phone"
               tintColor={tintColor}
               title="Widget Settings"
             />

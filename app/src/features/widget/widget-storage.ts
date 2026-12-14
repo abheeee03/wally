@@ -2,12 +2,16 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 
 import type { WallyMood } from '@/features/caretaker/types'
 
+export type WidgetWallyPose = 'auto' | 'happy' | 'celebrating' | 'alert' | 'worried'
+
 export interface WidgetPrefs {
   showPortfolio: boolean
   showPnl: boolean
   showTrappedRent: boolean
   showPoolSafety: boolean
   showMarketPulse: boolean
+  showWallyMessage: boolean
+  wallyPose: WidgetWallyPose
   privacyMode: boolean
 }
 
@@ -23,6 +27,7 @@ export interface WidgetData {
   poolSafe: boolean
   fearGreedValue: number | null
   fearGreedLabel: string
+  shortMessage?: string
   updatedAt: string
 }
 
@@ -32,6 +37,8 @@ export const DEFAULT_WIDGET_PREFS: WidgetPrefs = {
   showTrappedRent: true,
   showPoolSafety: true,
   showMarketPulse: true,
+  showWallyMessage: true,
+  wallyPose: 'auto',
   privacyMode: false,
 }
 
@@ -47,6 +54,7 @@ export const DEFAULT_WIDGET_DATA: WidgetData = {
   poolSafe: true,
   fearGreedValue: null,
   fearGreedLabel: 'F&G',
+  shortMessage: 'Tap to wake Wally',
   updatedAt: '',
 }
 

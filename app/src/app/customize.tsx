@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { useStore } from '@nanostores/react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Spinner } from 'heroui-native/spinner'
@@ -30,6 +29,7 @@ import cobaltMinimalShot from '@/assets/skins/cobalt-minimal.png'
 import greenyShot from '@/assets/skins/greeny.png'
 import midnightPandaShot from '@/assets/skins/midnight-panda.png'
 import { AnimatedNumber } from '@/components/animated-number'
+import { DuotoneLockIcon, DuotoneVerifiedIcon } from '@/components/icons/duotone'
 import { triggerChipHaptic, triggerTapHaptic, useWallyAudio } from '@/features/caretaker/lib/feedback'
 import {
   CAROUSEL_FLING_PROJECTION_S,
@@ -442,7 +442,7 @@ export default function CustomizeScreen() {
               {isVerifying ? (
                 <Spinner color={isDark ? '#A1A1AA' : '#4B5563'} size="sm" />
               ) : (
-                <Ionicons color={isDark ? '#A1A1AA' : '#4B5563'} name="lock-closed" size={14} />
+                <DuotoneLockIcon color={isDark ? '#A1A1AA' : '#4B5563'} size={14} />
               )}
               <Text className="text-xs font-bold" style={{ color: isDark ? '#E4E4E7' : '#374151' }}>
                 {isVerifying ? 'Verifying Seeker...' : 'Special Skin for Seeker Users'}
@@ -724,7 +724,7 @@ function RobotSkinThumb({
 
           {isEquipped ? (
             <View style={[styles.equippedBadge, { backgroundColor: accentColor }]}>
-              <Ionicons color="#FFFFFF" name="checkmark" size={9} />
+              <DuotoneVerifiedIcon color="#FFFFFF" size={10} />
             </View>
           ) : null}
 
@@ -738,7 +738,7 @@ function RobotSkinThumb({
                 },
               ]}
             >
-              <Ionicons color={isDark ? '#A1A1AA' : '#4B5563'} name="lock-closed" size={13} />
+              <DuotoneLockIcon color={isDark ? '#A1A1AA' : '#4B5563'} size={13} />
             </View>
           ) : null}
         </Animated.View>
@@ -803,9 +803,9 @@ function EquipCtaButton({
         {isVerifying ? (
           <Spinner color={buttonTextColor} size="sm" />
         ) : isLocked ? (
-          <Ionicons color={buttonTextColor} name="lock-closed" size={16} />
+          <DuotoneLockIcon color={buttonTextColor} size={16} />
         ) : isEquipped ? (
-          <Ionicons color="#FFFFFF" name="checkmark-circle" size={18} />
+          <DuotoneVerifiedIcon color="#FFFFFF" size={18} />
         ) : null}
         <Text className="text-[15px] font-extrabold tracking-wide" style={{ color: buttonTextColor }}>
           {label}

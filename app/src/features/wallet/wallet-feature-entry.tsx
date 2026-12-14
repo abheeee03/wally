@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { CustomizeIcon } from '@/components/icons/customize'
+import { DuotoneFeaturedIcon } from '@/components/icons/duotone'
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
 import { $demoWalletEnabled, setDemoWalletEnabled } from '@/features/caretaker/demo-wallet'
 import { triggerTapHaptic, useWallyAudio } from '@/features/caretaker/lib/feedback'
@@ -25,11 +25,11 @@ export function WalletFeatureEntry() {
   const insets = useSafeAreaInsets()
   const { theme } = useUniwind()
   const isDark = theme === 'dark'
-  const [pageBgColor, primaryColor, borderColor, tintColor] = useCSSVariable([
+  const [pageBgColor, primaryColor, borderColor, foregroundColor] = useCSSVariable([
     '--background',
     '--surface',
     '--border',
-    '--accent',
+    '--foreground',
   ]) as [string, string, string, string]
   const { playTapSound } = useWallyAudio()
 
@@ -84,7 +84,7 @@ export function WalletFeatureEntry() {
             top: insets.top + 12,
           }}
         >
-          <CustomizeIcon color={tintColor} size={16} />
+          <DuotoneFeaturedIcon color={foregroundColor} size={16} />
           <Text className="text-xs font-bold" style={{ color: isDark ? '#FAFAFA' : '#111827' }}>
             Customize
           </Text>

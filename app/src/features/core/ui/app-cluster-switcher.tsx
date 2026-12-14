@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import type { SolanaClusterId } from '@wallet-ui/react-native-kit'
 import { Chip } from 'heroui-native/chip'
 import { Description } from 'heroui-native/description'
@@ -6,6 +5,7 @@ import { Label } from 'heroui-native/label'
 import { cn } from 'heroui-native/utils'
 import { Pressable, View } from 'react-native'
 
+import { DuotoneVerifiedIcon } from '@/components/icons/duotone'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 
 export function AppClusterSwitcher({
@@ -52,7 +52,7 @@ export function AppClusterSwitcher({
                 >
                   {cluster.label}
                 </Label>
-                {isActive ? <Ionicons color="#22C55E" name="checkmark-circle" size={16} /> : null}
+                {isActive ? <DuotoneVerifiedIcon color="#22C55E" size={16} /> : null}
               </View>
               <Description>{cluster.url || 'No RPC URL configured.'}</Description>
             </View>

@@ -185,9 +185,7 @@ export async function verifyWalletSeekerOwnership({
         signedMessage: Array.from(output.signedMessage),
       })
 
-      const isSeeker = Boolean(
-        verified.verified && verified.isSeeker && verified.unlockedSkins.includes('arc'),
-      )
+      const isSeeker = Boolean(verified.verified && verified.isSeeker && verified.unlockedSkins.includes('arc'))
 
       const record: StoredSeekerRecord = {
         address,
@@ -218,8 +216,13 @@ export async function verifyWalletSeekerOwnership({
         : formatError(error)
 
       const previous = getStoredSeekerRecord(address)
-      const fallbackStatus: SeekerVerificationStatus =
-        previous ? (previous.isSeeker ? 'verified-seeker' : 'not-seeker') : canceled ? 'unverified' : 'error'
+      const fallbackStatus: SeekerVerificationStatus = previous
+        ? previous.isSeeker
+          ? 'verified-seeker'
+          : 'not-seeker'
+        : canceled
+          ? 'unverified'
+          : 'error'
 
       const next: SeekerSessionState = {
         activeAddress: address,

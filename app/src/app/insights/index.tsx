@@ -9,7 +9,7 @@ import { useCSSVariable, useUniwind } from 'uniwind'
 
 import { ChipAnimatedNumber } from '@/components/animated-number'
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
-import { Refresh } from '@/components/icons/other-icons'
+import { DuotoneDownloadIcon } from '@/components/icons/duotone'
 import {
   useCryptoNews,
   useMarketPulse,
@@ -37,7 +37,11 @@ export default function InsightsScreen() {
   const isDemoEnabled = useStore($demoWalletEnabled)
   const { theme } = useUniwind()
   const isDark = theme === 'dark'
-  const [pageBgColor, tintColor] = useCSSVariable(['--background', '--accent']) as [string, string]
+  const [pageBgColor, foregroundColor, tintColor] = useCSSVariable(['--background', '--foreground', '--accent']) as [
+    string,
+    string,
+    string,
+  ]
 
   const connectedAddress = account ? String(account.address) : null
   const readAddress = connectedAddress ?? (isDemoEnabled ? DEMO_TRENCH_WALLET_ADDRESS : null)
@@ -161,7 +165,7 @@ export default function InsightsScreen() {
             size="sm"
             variant="secondary"
           >
-            <Refresh color={tintColor} size={18} />
+            <DuotoneDownloadIcon color={foregroundColor} size={18} />
           </Button>
         </View>
       </View>

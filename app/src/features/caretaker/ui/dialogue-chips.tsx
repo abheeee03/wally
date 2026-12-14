@@ -1,17 +1,14 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { Button } from 'heroui-native/button'
-import type { ComponentProps } from 'react'
 import { View } from 'react-native'
 
+import { DuotoneIcon, type DuotoneIconName } from '@/components/icons/duotone'
 import type { DialogueChipKind } from '@/features/caretaker/types'
 import { useCSSVariable } from 'uniwind'
 
-type IoniconName = ComponentProps<typeof Ionicons>['name']
-
-const CHIPS: { kind: DialogueChipKind; label: string; icon: IoniconName }[] = [
-  { kind: 'check_health', label: 'Check health', icon: 'shield-checkmark-outline' },
-  { kind: 'scan_rent', label: 'Scan rent', icon: 'flame-outline' },
-  { kind: 'market_pulse', label: 'Market pulse', icon: 'pulse-outline' },
+const CHIPS: { kind: DialogueChipKind; label: string; icon: DuotoneIconName }[] = [
+  { kind: 'check_health', label: 'Check health', icon: 'secure' },
+  { kind: 'scan_rent', label: 'Scan rent', icon: 'instant' },
+  { kind: 'market_pulse', label: 'Market pulse', icon: 'compass' },
 ]
 
 export function DialogueChips({
@@ -21,7 +18,7 @@ export function DialogueChips({
   activeChip: DialogueChipKind | null
   onSelect: (chip: DialogueChipKind) => void
 }) {
-  const tintColor = useCSSVariable('--accent') as string
+  const foregroundColor = useCSSVariable('--foreground') as string
 
   return (
     <View className="flex-row flex-wrap gap-2">
@@ -36,7 +33,7 @@ export function DialogueChips({
             variant={isActive ? 'primary' : 'outline'}
           >
             <View className="flex-row items-center gap-1.5">
-              <Ionicons color={isActive ? '#FFFFFF' : tintColor} name={chip.icon} size={14} />
+              <DuotoneIcon color={isActive ? '#FFFFFF' : foregroundColor} name={chip.icon} size={14} />
               <Button.Label>{chip.label}</Button.Label>
             </View>
           </Button>

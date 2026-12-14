@@ -1,4 +1,4 @@
-import { BellIconAlerted, BellIconCrossed } from '@/components/icons/other-icons'
+import { DuotoneAlertsIcon, DuotoneMoonIcon } from '@/components/icons/duotone'
 import { useStore } from '@nanostores/react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Button } from 'heroui-native/button'
@@ -33,7 +33,7 @@ import {
 import { useCSSVariable } from 'uniwind'
 
 export function CaretakerAlertsCard() {
-  const tintColor = useCSSVariable('--accent') as string
+  const [foregroundColor, mutedColor] = useCSSVariable(['--foreground', '--muted']) as [string, string]
   const { toast } = useToast()
   const { account } = useMobileWallet()
   const { cluster } = useAppCluster()
@@ -99,12 +99,13 @@ export function CaretakerAlertsCard() {
     })
   }
 
-  async function handleRunGuardScanNow() {
+  async function handleRunGuardScanNow(resetBaseline = false) {
     setIsScanning(true)
     try {
       await ensureNotificationPermission()
       const result = await runGuardScan({
         bypassCooldowns: true,
+        resetBaseline,
         targetOverride: activeAddress
           ? {
               address: activeAddress,
@@ -125,9 +126,9 @@ export function CaretakerAlertsCard() {
       <View className="flex-row items-center justify-between gap-2">
         <View className="flex-1 flex-row items-center gap-2">
           {prefs.backgroundGuardEnabled ? (
-            <BellIconAlerted color={tintColor} size={22} />
+            <DuotoneAlertsIcon color={foregroundColor} size={22} />
           ) : (
-            <BellIconCrossed color={tintColor} size={22} />
+            <DuotoneMoonIcon color={mutedColor} size={22} />
           )}
           <Card.Title className="flex-1 text-lg font-bold">Caretaker Alerts</Card.Title>
         </View>
@@ -233,9 +234,13 @@ export function CaretakerAlertsCard() {
           <Button.Label>{`Send Test Alert (3s · ${testAlertKind === 'rent' ? 'Rent' : 'Risk'})`}</Button.Label>
         </Button>
 
-        <Button isDisabled={isScanning} onPress={() => void handleRunGuardScanNow()} size="sm">
+        <Button isDisabled={isScanning} onPress={() => void handleRunGuardScanNow(false)} size="sm">
           {isScanning ? <Spinner color="#FFFFFF" size="sm" /> : null}
           <Button.Label>{isScanning ? 'Scanning via proxy...' : 'Run Guard Scan Now'}</Button.Label>
+        </Button>
+
+        <Button isDisabled={isScanning} onPress={() => void handleRunGuardScanNow(true)} size="sm" variant="outline">
+          <Button.Label>Reset Baseline &amp; Scan (Demo)</Button.Label>
         </Button>
       </View>
 

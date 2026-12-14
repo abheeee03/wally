@@ -1,4 +1,5 @@
 import './polyfill'
+import './src/features/notifications/background-monitor'
 import 'expo-router/entry'
 
 import { Platform } from 'react-native'

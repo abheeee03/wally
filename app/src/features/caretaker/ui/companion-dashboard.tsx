@@ -1,11 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { useStore } from '@nanostores/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { type Account, useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useRouter } from 'expo-router'
 import { Button } from 'heroui-native/button'
 import { useToast } from 'heroui-native/toast'
-import { type ComponentProps, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import Animated, {
   Easing,
@@ -19,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AnimatedNumber, AnimatedPercent, AnimatedSol, AnimatedUsd } from '@/components/animated-number'
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
+import { DuotoneIcon, type DuotoneIconName } from '@/components/icons/duotone'
 import { getBriefSignalSummary, pickWallyBriefReadout } from '@/features/caretaker/brief-me'
 import { $briefIndex, $latestBriefReadout, setLatestBriefReadout } from '@/features/caretaker/brief-me-store'
 import { $isCelebrating, triggerCelebration } from '@/features/caretaker/celebration-store'
@@ -37,7 +37,7 @@ import {
   useWallyAudio,
 } from '@/features/caretaker/lib/feedback'
 import { buildDialogueChipReply, resolveCaretakerMood } from '@/features/caretaker/mood-mapper'
-import { getAlertState, setAlertState } from '@/features/notifications/alert-state'
+import { updateAlertState } from '@/features/notifications/alert-state'
 import { buildOpenedSnapshot } from '@/features/notifications/diff-engine'
 import { syncDailyCheckInSchedule } from '@/features/notifications/notification-service'
 import { maybePromptGuardAfterWin } from '@/features/notifications/use-notification-lifecycle'
@@ -67,8 +67,6 @@ import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { formatError } from '@/features/wallet/util/format-error'
 import { syncWallyWidgetData } from '@/features/widget/sync-widget'
 
-type IoniconName = ComponentProps<typeof Ionicons>['name']
-
 type OverviewMetricValue =
   | { kind: 'text'; text: string }
   | { kind: 'compactUsd'; value: number }
@@ -81,7 +79,7 @@ type OverviewMetricUnit = { kind: 'text'; text: string } | { kind: 'signedCompac
 interface OverviewMetricItem {
   key: string
   title: string
-  icon: IoniconName
+  icon: DuotoneIconName
   iconColor: string
   valueSpec: OverviewMetricValue
   unitSpec?: OverviewMetricUnit
@@ -206,7 +204,7 @@ function OverviewMetricBox({ isDark, item }: { isDark: boolean; item: OverviewMe
         <OverviewBoxSkeleton isDark={isDark} />
       ) : (
         <View className="mt-2.5 flex-row items-center gap-2">
-          <Ionicons color={item.iconColor} name={item.icon} size={20} />
+          <DuotoneIcon color={item.iconColor} name={item.icon} size={20} />
           <View className="flex-1 flex-row items-end gap-1">
             <OverviewMetricValueView spec={item.valueSpec} />
             {item.unitSpec ? <OverviewMetricUnitView color={unitColor} spec={item.unitSpec} /> : null}
@@ -667,6 +665,7 @@ export function CompanionDashboard({
       poolSafe,
       fearGreedValue: fearAndGreed ? fearAndGreed.value : null,
       fearGreedLabel: fearAndGreed ? shortenSentimentLabel(fearAndGreed.label) : 'F&G',
+      shortMessage: moodResult.headline,
       updatedAt: new Date().toISOString(),
     })
   }, [
@@ -674,6 +673,7 @@ export function CompanionDashboard({
     readAddress,
     connectedAddress,
     moodResult.mood,
+    moodResult.headline,
     displayName,
     walletSummaryQuery.data,
     rentScanQuery.data,
@@ -688,18 +688,15 @@ export function CompanionDashboard({
   useEffect(() => {
     if (!isInitialDataReady || !readAddress) return
 
-    void getAlertState()
-      .then((prevState) =>
-        setAlertState(
-          buildOpenedSnapshot({
-            address: readAddress,
-            prevState,
-            walletSummary: walletSummaryQuery.data ?? null,
-            rentScan: rentScanQuery.data ?? null,
-            articles: newsQuery.data?.articles ?? [],
-          }),
-        ),
-      )
+    void updateAlertState((prevState) =>
+      buildOpenedSnapshot({
+        address: readAddress,
+        prevState,
+        walletSummary: walletSummaryQuery.data ?? null,
+        rentScan: rentScanQuery.data ?? null,
+        articles: newsQuery.data?.articles ?? [],
+      }),
+    )
       .then(() => syncDailyCheckInSchedule())
       .catch(() => {})
   }, [isInitialDataReady, readAddress, walletSummaryQuery.data, rentScanQuery.data, newsQuery.data?.articles])
@@ -971,7 +968,7 @@ export function CompanionDashboard({
     {
       key: 'portfolio',
       title: 'Portfolio (PnL)',
-      icon: 'pie-chart',
+      icon: 'wallet',
       iconColor: '#2563EB',
       valueSpec:
         readAddress && walletSummaryQuery.data ? { kind: 'compactUsd', value: totalUsd } : { kind: 'text', text: '—' },
@@ -983,7 +980,7 @@ export function CompanionDashboard({
     {
       key: 'rent',
       title: 'Trapped Rent',
-      icon: 'flame',
+      icon: 'instant',
       iconColor: '#F59E0B',
       valueSpec:
         connectedAddress && rentScanQuery.data
@@ -996,7 +993,7 @@ export function CompanionDashboard({
     {
       key: 'safety',
       title: 'Pool Safety',
-      icon: 'shield-checkmark',
+      icon: 'secure',
       iconColor: poolSafetyPct !== null && poolSafetyPct < 80 ? '#EF4444' : '#10B981',
       valueSpec: poolSafetyPct !== null ? { kind: 'percent', value: poolSafetyPct } : { kind: 'text', text: '—' },
       unitSpec: poolSafetyPct !== null ? { kind: 'text', text: poolSafetyPct >= 80 ? 'Safe' : 'Risk' } : undefined,
@@ -1014,7 +1011,7 @@ export function CompanionDashboard({
     {
       key: 'pulse',
       title: 'Market Pulse',
-      icon: 'pulse',
+      icon: 'compass',
       iconColor: '#EF4444',
       valueSpec: fearAndGreed ? { kind: 'integer', value: fearAndGreed.value } : { kind: 'text', text: '—' },
       unitSpec: { kind: 'text', text: fearAndGreed ? shortenSentimentLabel(fearAndGreed.label) : 'F&G' },
@@ -1104,6 +1101,11 @@ export function CompanionDashboard({
           isScanning={isBriefScanning}
           onClose={() => setShowQuickActions(false)}
           onPressBriefMe={handlePressBriefMe}
+          onPressGuard={() => {
+            triggerChipHaptic()
+            setShowQuickActions(false)
+            router.push('/settings')
+          }}
           onPressMarketPulse={handlePressMarketPulseAction}
           onPressSweepRent={handlePressSweepRentAction}
           reclaimableSol={reclaimableSol}

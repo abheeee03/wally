@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { Avatar } from 'heroui-native/avatar'
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
@@ -12,6 +11,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useCSSVariable } from 'uniwind'
 
 import { AnimatedPercent, AnimatedTokenPrice, AnimatedUsd } from '@/components/animated-number'
+import { DuotoneNextIcon } from '@/components/icons/duotone'
 import { classifyTrenchMover } from '@/features/caretaker/insights-engine'
 import { triggerChipHaptic } from '@/features/caretaker/lib/feedback'
 import type { TrendingPoolItem } from '@/services/proxy-client'
@@ -217,9 +217,7 @@ export function InsightsRadarSection({
                   />
                 </View>
 
-                {pool.baseTokenMint ? (
-                  <Ionicons color={isDark ? '#71717A' : '#94A3B8'} name="chevron-forward" size={16} />
-                ) : null}
+                {pool.baseTokenMint ? <DuotoneNextIcon color={isDark ? '#71717A' : '#94A3B8'} size={16} /> : null}
               </Card>
             )
 

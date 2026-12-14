@@ -15,7 +15,6 @@ import { Tabs } from 'expo-router/js-tabs'
 import { useEffect } from 'react'
 import { useCSSVariable } from 'uniwind'
 import { AppProviders } from '@/features/core/data-access/app-providers'
-import '@/features/notifications/background-monitor'
 import { AnimatedTabBar } from '@/features/shell/ui/animated-tab-bar'
 
 void SplashScreen.preventAutoHideAsync()

@@ -233,12 +233,7 @@ export function WallyColorPreview({ skinId, size = 64 }: { skinId: WallySkinId; 
       {/* Eyes & Mouth */}
       <Rect fill={eyesAndMouth} height={6} rx={2.4} width={4.8} x={31.2} y={20.5} />
       <Rect fill={eyesAndMouth} height={6} rx={2.4} width={4.8} x={44} y={20.5} />
-      <Path
-        d="M36 28.5C37.5 30.2 42.5 30.2 44 28.5"
-        stroke={eyesAndMouth}
-        strokeLinecap="round"
-        strokeWidth={1.8}
-      />
+      <Path d="M36 28.5C37.5 30.2 42.5 30.2 44 28.5" stroke={eyesAndMouth} strokeLinecap="round" strokeWidth={1.8} />
     </Svg>
   )
 }

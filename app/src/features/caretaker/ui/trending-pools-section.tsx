@@ -1,7 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
 import { AnimatedPercent, AnimatedTokenPrice, AnimatedUsd } from '@/components/animated-number'
+import { DuotoneNextIcon } from '@/components/icons/duotone'
 import { useCSSVariable } from 'uniwind'
 
 import type { TrendingPoolItem } from '@/services/proxy-client'
@@ -84,9 +84,7 @@ export function TrendingPoolsSection({
                 />
               </View>
 
-              {pool.baseTokenMint ? (
-                <Ionicons color={isDark ? '#71717A' : '#94A3B8'} name="chevron-forward" size={16} />
-              ) : null}
+              {pool.baseTokenMint ? <DuotoneNextIcon color={isDark ? '#71717A' : '#94A3B8'} size={16} /> : null}
             </Pressable>
           )
         })}

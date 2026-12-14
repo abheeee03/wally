@@ -1,4 +1,5 @@
-import { EXEMPT_SOL_MINTS, EXEMPT_STABLE_MINTS, EXEMPT_STABLE_SYMBOLS, HEALTH_THRESHOLDS } from '@/constants/thresholds'
+import { EXEMPT_SOL_MINTS, HEALTH_THRESHOLDS } from '@/constants/thresholds'
+import { isSolOrStableHolding } from '@/features/caretaker/health-engine'
 import type { RentScanResult } from '@/features/caretaker/types'
 import {
   createDefaultAlertState,
@@ -45,14 +46,6 @@ function formatCompactUsd(value: number): string {
   return `$${value.toFixed(0)}`
 }
 
-function isExemptFromRiskChecks(holding: WalletHolding): boolean {
-  return (
-    EXEMPT_SOL_MINTS.has(holding.mint) ||
-    EXEMPT_STABLE_MINTS.has(holding.mint) ||
-    EXEMPT_STABLE_SYMBOLS.has(holding.symbol.toUpperCase())
-  )
-}
-
 export function getInsightId(article: CryptoNewsItem): string {
   return article.url?.trim() || `${article.title}:${article.postedAt}`
 }
@@ -74,9 +67,8 @@ function getThinRiskHoldings(walletSummary: WalletSummaryResponse | null): Walle
   if (!walletSummary) return []
   return walletSummary.holdings.filter(
     (h) =>
-      !isExemptFromRiskChecks(h) &&
+      !isSolOrStableHolding(h) &&
       h.valueUsd >= HEALTH_THRESHOLDS.THIN_LIQUIDITY_MIN_VALUE_USD &&
-      h.liquidityUsd > 0 &&
       h.liquidityUsd < HEALTH_THRESHOLDS.THIN_LIQUIDITY_USD,
   )
 }
@@ -140,9 +132,9 @@ export function evaluateAlertDiff(options: {
   const quietActive = isWithinQuietHours(nowMs, prefs)
 
   const thinHoldings = getThinRiskHoldings(walletSummary)
-  const currentRiskMints = thinHoldings.map((h) => h.mint)
   const emptyCount = rentScan?.emptyAccountCount ?? baseline.lastEmptyAccountCount
   const reclaimableSol = rentScan?.reclaimableSol ?? 0
+  let drawdownTriggered = false
 
   // 1. Evaluate Caretaker Risk candidate (new thin pool OR 50% further drop OR >15% PnL slide)
   let riskCandidate: GeneratedAlertNotification | null = null
@@ -154,12 +146,14 @@ export function evaluateAlertDiff(options: {
     })
 
     if (newOrWorseThin) {
+      const reserveText =
+        newOrWorseThin.liquidityUsd <= 0 ? '$0 (drained)' : formatCompactUsd(newOrWorseThin.liquidityUsd)
       riskCandidate = {
         channelId: 'caretaker-risk',
         categoryId: 'caretaker-risk',
         kind: 'risk',
         title: `Yo, ${newOrWorseThin.symbol} liquidity just got thin`,
-        body: `Pool reserve dropped to ${formatCompactUsd(newOrWorseThin.liquidityUsd)}. Tap to audit top holders before getting stuck.`,
+        body: `Pool reserve dropped to ${reserveText}. Tap to audit top holders before getting stuck.`,
         url: `wally://portfolio?mint=${encodeURIComponent(newOrWorseThin.mint)}`,
         data: {
           url: `wally://portfolio?mint=${encodeURIComponent(newOrWorseThin.mint)}`,
@@ -170,10 +164,10 @@ export function evaluateAlertDiff(options: {
     } else if (walletSummary && baseline.lastPortfolioUsd >= 10) {
       const pnlDropRatio = (baseline.lastUnrealizedPnlUsd - walletSummary.unrealizedPnlUsd) / baseline.lastPortfolioUsd
       if (pnlDropRatio > 0.15) {
+        drawdownTriggered = true
         const dropPct = Math.round(pnlDropRatio * 100)
         riskCandidate = {
           channelId: 'caretaker-risk',
-          categoryId: 'caretaker-risk',
           kind: 'risk',
           title: `Heads up — bag dipped ${dropPct}% since last check`,
           body: 'Unrealized PnL slipped >15%. Tap to inspect your highest-risk holdings before panic clicking.',
@@ -285,24 +279,45 @@ export function evaluateAlertDiff(options: {
     }
   }
 
+  const emittedRiskMint = emittedAlert?.kind === 'risk' ? emittedAlert.data.mint : undefined
+  const drawdownEmitted = emittedAlert?.kind === 'risk' && !emittedAlert.data.mint
+  const prevKnownSet = new Set(baseline.knownRiskMints)
+
+  // Preserve un-alerted risks across Quiet Hours, cooldowns, and priority ties while pruning recovered pools
+  const nextKnownRiskMints: string[] = []
   const nextRiskLiquidityByMint: Record<string, number> = {}
   for (const h of thinHoldings) {
-    const hadPreviousWarning = baseline.knownRiskLiquidityByMint[h.mint]
-    if (emittedAlert?.kind === 'risk' && emittedAlert.data.mint === h.mint) {
+    if (emittedRiskMint === h.mint) {
+      nextKnownRiskMints.push(h.mint)
       nextRiskLiquidityByMint[h.mint] = h.liquidityUsd
-    } else {
-      nextRiskLiquidityByMint[h.mint] = hadPreviousWarning ?? h.liquidityUsd
+    } else if (prevKnownSet.has(h.mint)) {
+      nextKnownRiskMints.push(h.mint)
+      nextRiskLiquidityByMint[h.mint] = baseline.knownRiskLiquidityByMint[h.mint] ?? h.liquidityUsd
     }
   }
 
+  // Only advance rent baseline when accounts stayed/decreased or rent alert actually fired
+  const nextEmptyAccountCount = rentScan
+    ? rentScan.emptyAccountCount <= baseline.lastEmptyAccountCount || emittedAlert?.kind === 'rent'
+      ? rentScan.emptyAccountCount
+      : baseline.lastEmptyAccountCount
+    : baseline.lastEmptyAccountCount
+
+  // Preserve drawdown baseline if >15% drawdown was suppressed so it fires once gates lift
+  const holdDrawdownBaseline = drawdownTriggered && !drawdownEmitted
+  const nextPortfolioUsd =
+    walletSummary && !holdDrawdownBaseline ? walletSummary.totalValueUsd : baseline.lastPortfolioUsd
+  const nextUnrealizedPnlUsd =
+    walletSummary && !holdDrawdownBaseline ? walletSummary.unrealizedPnlUsd : baseline.lastUnrealizedPnlUsd
+
   const nextState: AlertStateSnapshot = {
     walletAddress: address,
-    knownRiskMints: currentRiskMints,
+    knownRiskMints: nextKnownRiskMints,
     knownRiskLiquidityByMint: nextRiskLiquidityByMint,
-    lastEmptyAccountCount: rentScan ? rentScan.emptyAccountCount : baseline.lastEmptyAccountCount,
+    lastEmptyAccountCount: nextEmptyAccountCount,
     lastSeenInsightIds: mergeInsightIds(baseline.lastSeenInsightIds, articles),
-    lastPortfolioUsd: walletSummary ? walletSummary.totalValueUsd : baseline.lastPortfolioUsd,
-    lastUnrealizedPnlUsd: walletSummary ? walletSummary.unrealizedPnlUsd : baseline.lastUnrealizedPnlUsd,
+    lastPortfolioUsd: nextPortfolioUsd,
+    lastUnrealizedPnlUsd: nextUnrealizedPnlUsd,
     cooldowns: nextCooldowns,
     nonCriticalDailyCount: nextDailyCount,
     nonCriticalDateKey: todayKey,

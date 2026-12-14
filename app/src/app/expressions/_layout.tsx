@@ -18,7 +18,7 @@ export default function ExpressionsLayout() {
           headerTitle: () => (
             <ShellUiHeaderTitle
               foregroundColor={foregroundColor}
-              icon="happy-outline"
+              icon="camera"
               tintColor={tintColor}
               title="Expression Lab"
             />

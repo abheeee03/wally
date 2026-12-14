@@ -102,10 +102,7 @@ export function groundTintForSkin(auraHex: string, isDark: boolean): string {
   const luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
   const reach = isDark ? 0.24 * (1 - luma * 0.45) : 0.22 * (1 - luma * 0.25)
 
-  const mix = (channel: number, base: number) =>
-    Math.round(Math.max(0, Math.min(255, base + (channel - base) * reach)))
+  const mix = (channel: number, base: number) => Math.round(Math.max(0, Math.min(255, base + (channel - base) * reach)))
 
-  return `#${[mix(r, baseR), mix(g, baseG), mix(b, baseB)]
-    .map((c) => c.toString(16).padStart(2, '0'))
-    .join('')}`
+  return `#${[mix(r, baseR), mix(g, baseG), mix(b, baseB)].map((c) => c.toString(16).padStart(2, '0')).join('')}`
 }

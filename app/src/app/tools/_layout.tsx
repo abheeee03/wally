@@ -16,12 +16,7 @@ export default function ToolsLayout() {
         name="index"
         options={{
           headerTitle: () => (
-            <ShellUiHeaderTitle
-              foregroundColor={foregroundColor}
-              icon="construct-outline"
-              tintColor={tintColor}
-              title="Tools"
-            />
+            <ShellUiHeaderTitle foregroundColor={foregroundColor} icon="key" tintColor={tintColor} title="Tools" />
           ),
           title: 'Tools',
         }}
@@ -34,7 +29,7 @@ export default function ToolsLayout() {
           headerTitle: () => (
             <ShellUiHeaderTitle
               foregroundColor={foregroundColor}
-              icon="wallet-outline"
+              icon="wallet"
               tintColor={tintColor}
               title="Wallet actions"
             />

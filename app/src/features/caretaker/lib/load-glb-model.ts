@@ -51,7 +51,7 @@ function toRgbaBuffer(
   return rgba
 }
 
-async function readAssetArrayBuffer(asset: Asset): Promise<ArrayBuffer> {
+export async function readAssetArrayBuffer(asset: Asset): Promise<ArrayBuffer> {
   await asset.downloadAsync()
   const localUri = asset.localUri
 
@@ -87,7 +87,7 @@ const WEBGL_WRAPPINGS: Record<number, THREE.Wrapping> = {
   10497: THREE.RepeatWrapping,
 }
 
-function createRnGltfLoader(): GLTFLoader {
+export function createRnGltfLoader(): GLTFLoader {
   const loader = new GLTFLoader()
 
   loader.register((parser) => ({
@@ -170,11 +170,7 @@ export interface LoadedWallyModel {
 
 export async function loadWallyGlbModel(variant: WallyModelVariant = 'default'): Promise<LoadedWallyModel> {
   const assetModule =
-    variant === 'arc'
-      ? WALLY_ARC_MODEL_ASSET
-      : variant === 'greeny'
-        ? WALLY_GREENY_MODEL_ASSET
-        : WALLY_MODEL_ASSET
+    variant === 'arc' ? WALLY_ARC_MODEL_ASSET : variant === 'greeny' ? WALLY_GREENY_MODEL_ASSET : WALLY_MODEL_ASSET
   const asset = Asset.fromModule(assetModule)
   const arrayBuffer = await readAssetArrayBuffer(asset)
   const loader = createRnGltfLoader()

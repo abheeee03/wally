@@ -136,21 +136,49 @@ export async function getAlertState(nowMs: number = Date.now()): Promise<AlertSt
   }
 }
 
-export async function setAlertState(next: AlertStateSnapshot): Promise<AlertStateSnapshot> {
-  try {
-    await AsyncStorage.setItem(ALERT_STATE_STORAGE_KEY, JSON.stringify(next))
-  } catch {
-    // Ignore storage write failure in restricted background contexts
-  }
+let stateWriteQueue: Promise<unknown> = Promise.resolve()
+
+function enqueueStateOperation<T>(op: () => Promise<T>): Promise<T> {
+  const next = stateWriteQueue.then(op, op)
+  stateWriteQueue = next.catch(() => {})
   return next
 }
 
+export async function setAlertState(next: AlertStateSnapshot): Promise<AlertStateSnapshot> {
+  return enqueueStateOperation(async () => {
+    try {
+      await AsyncStorage.setItem(ALERT_STATE_STORAGE_KEY, JSON.stringify(next))
+    } catch {
+      // Ignore storage write failure in restricted background contexts
+    }
+    return next
+  })
+}
+
+export async function updateAlertState(
+  updater: (prev: AlertStateSnapshot) => AlertStateSnapshot | Promise<AlertStateSnapshot>,
+  nowMs: number = Date.now(),
+): Promise<AlertStateSnapshot> {
+  return enqueueStateOperation(async () => {
+    const prev = await getAlertState(nowMs)
+    const next = await updater(prev)
+    try {
+      await AsyncStorage.setItem(ALERT_STATE_STORAGE_KEY, JSON.stringify(next))
+    } catch {
+      // Ignore storage write failure in restricted background contexts
+    }
+    return next
+  })
+}
+
 export async function wipeAlertState(): Promise<AlertStateSnapshot> {
-  const fresh = createDefaultAlertState()
-  try {
-    await AsyncStorage.removeItem(ALERT_STATE_STORAGE_KEY)
-  } catch {
-    // Ignore storage clear failure
-  }
-  return fresh
+  return enqueueStateOperation(async () => {
+    const fresh = createDefaultAlertState()
+    try {
+      await AsyncStorage.removeItem(ALERT_STATE_STORAGE_KEY)
+    } catch {
+      // Ignore storage clear failure
+    }
+    return fresh
+  })
 }

@@ -1,9 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import type { Account, useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Link } from 'expo-router'
 import { Button } from 'heroui-native/button'
 import { View } from 'react-native'
 
+import { DuotoneCompassIcon } from '@/components/icons/duotone'
 import { useCSSVariable } from 'uniwind'
 import { WalletFeatureAccount } from '@/features/wallet/wallet-feature-account'
 import { WalletFeatureBalance } from '@/features/wallet/wallet-feature-balance'
@@ -15,7 +15,7 @@ export function WalletFeatureConnected({
   account: Account
   wallet: ReturnType<typeof useMobileWallet>
 }) {
-  const tintColor = useCSSVariable('--accent') as string
+  const foregroundColor = useCSSVariable('--foreground') as string
 
   return (
     <View className="gap-6">
@@ -24,7 +24,7 @@ export function WalletFeatureConnected({
       <Link asChild href="./activity">
         <Button variant="outline">
           <View className="flex-row items-center justify-center gap-2">
-            <Ionicons color={tintColor} name="time-outline" size={18} />
+            <DuotoneCompassIcon color={foregroundColor} size={18} />
             <Button.Label>Activity</Button.Label>
           </View>
         </Button>

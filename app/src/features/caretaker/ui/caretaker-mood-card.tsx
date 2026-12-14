@@ -1,54 +1,50 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
 import { Chip } from 'heroui-native/chip'
 import { Spinner } from 'heroui-native/spinner'
-import type { ComponentProps } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
 import { ChipAnimatedNumber } from '@/components/animated-number'
+import { DuotoneDownloadIcon, DuotoneIcon, type DuotoneIconName } from '@/components/icons/duotone'
 import type { CaretakerMoodResult, WallyMood } from '@/features/caretaker/types'
-import { BellIconAlerted, Refresh } from '@/components/icons/other-icons'
 import { useCSSVariable } from 'uniwind'
-
-type IoniconName = ComponentProps<typeof Ionicons>['name']
 
 const MOOD_META: Record<
   WallyMood,
   {
     label: string
-    icon: IoniconName
+    icon: DuotoneIconName
     color: 'success' | 'warning' | 'danger' | 'default' | 'accent'
     iconColor: string
   }
 > = {
   happy: {
     label: 'Happy',
-    icon: 'happy-outline',
+    icon: 'favorite',
     color: 'success',
     iconColor: '#16A34A',
   },
   alert: {
     label: 'Alert',
-    icon: 'notifications-outline',
+    icon: 'alerts',
     color: 'warning',
     iconColor: '#D97706',
   },
   worried: {
     label: 'Worried',
-    icon: 'warning-outline',
+    icon: 'rain',
     color: 'danger',
     iconColor: '#DC2626',
   },
   sleeping: {
     label: 'Sleeping',
-    icon: 'moon-outline',
+    icon: 'moon',
     color: 'default',
     iconColor: '#737373',
   },
   celebrating: {
     label: 'Celebrating',
-    icon: 'sparkles-outline',
+    icon: 'featured',
     color: 'accent',
     iconColor: '#208AEF',
   },
@@ -73,7 +69,7 @@ export function CaretakerMoodCard({
   onPressCta?: () => void
   onRefresh?: () => void
 }) {
-  const tintColor = useCSSVariable('--accent') as string
+  const [foregroundColor, tintColor] = useCSSVariable(['--foreground', '--accent']) as [string, string]
   const meta = MOOD_META[moodResult.mood]
   const headline = overrideReply?.headline ?? moodResult.headline
   const message = overrideReply?.message ?? moodResult.message
@@ -82,11 +78,7 @@ export function CaretakerMoodCard({
     <Card className="gap-4 p-5">
       <View className="flex-row items-center justify-between gap-2">
         <View className="flex-row items-center gap-2">
-          {meta.icon === 'notifications-outline' ? (
-            <BellIconAlerted color={meta.iconColor} size={22} />
-          ) : (
-            <Ionicons color={meta.iconColor} name={meta.icon} size={22} />
-          )}
+          <DuotoneIcon color={meta.iconColor} name={meta.icon} size={22} />
           <Chip color={meta.color} size="sm" variant="soft">
             {`Wally · ${meta.label}`}
           </Chip>
@@ -106,7 +98,11 @@ export function CaretakerMoodCard({
               disabled={isLoading}
               onPress={onRefresh}
             >
-              {isLoading ? <Spinner color={tintColor} size="sm" /> : <Refresh color={tintColor} size={18} />}
+              {isLoading ? (
+                <Spinner color={tintColor} size="sm" />
+              ) : (
+                <DuotoneDownloadIcon color={foregroundColor} size={18} />
+              )}
             </Pressable>
           ) : null}
         </View>

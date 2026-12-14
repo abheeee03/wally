@@ -1,10 +1,11 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import type { SolanaClusterId } from '@wallet-ui/react-native-kit'
 import { useState } from 'react'
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
 import { Input } from 'heroui-native/input'
 import { Text, View } from 'react-native'
+
+import { DuotoneCloudIcon, DuotoneWifiIcon } from '@/components/icons/duotone'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { AppClusterSwitcher } from '@/features/core/ui/app-cluster-switcher'
@@ -13,7 +14,7 @@ import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 
 export function SettingsFeatureCluster() {
   const { cluster, clusters, resetClusters, updateClusterUrl } = useAppCluster()
-  const tintColor = useCSSVariable('--accent') as string
+  const foregroundColor = useCSSVariable('--foreground') as string
   const [selectedClusterId, setSelectedClusterId] = useState<SolanaClusterId>(cluster.id)
   const selectedCluster = clusters.find((item) => item.id === selectedClusterId) ?? clusters[0]
   const [draftUrls, setDraftUrls] = useState<Record<string, string>>({})
@@ -25,7 +26,7 @@ export function SettingsFeatureCluster() {
       <Card className="gap-4 p-5">
         <Card.Body className="gap-1">
           <View className="flex-row items-center gap-2">
-            <Ionicons color={tintColor} name="server-outline" size={22} />
+            <DuotoneCloudIcon color={foregroundColor} size={22} />
             <Card.Title className="text-xl font-bold">Cluster</Card.Title>
           </View>
           <Card.Description className="leading-relaxed">RPC and wallet authorization target.</Card.Description>
@@ -42,7 +43,7 @@ export function SettingsFeatureCluster() {
         <Card className="gap-4 p-5">
           <Card.Body className="gap-1">
             <View className="flex-row items-center gap-2">
-              <Ionicons color={tintColor} name="link-outline" size={22} />
+              <DuotoneWifiIcon color={foregroundColor} size={22} />
               <Card.Title className="text-xl font-bold">{selectedCluster.label} URL</Card.Title>
             </View>
             <Card.Description className="leading-relaxed">

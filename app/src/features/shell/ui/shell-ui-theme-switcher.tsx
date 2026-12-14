@@ -1,11 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { cn } from 'heroui-native/utils'
-import type { ComponentProps } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { Uniwind, useCSSVariable, useUniwind } from 'uniwind'
 
+import { DuotoneIcon, type DuotoneIconName } from '@/components/icons/duotone'
+
 type Theme = 'dark' | 'light' | 'system'
-type ThemeIcon = ComponentProps<typeof Ionicons>['name']
 
 const themes: { label: string; name: Theme }[] = [
   { label: 'Dark', name: 'dark' },
@@ -13,10 +12,10 @@ const themes: { label: string; name: Theme }[] = [
   { label: 'System', name: 'system' },
 ]
 
-const themeIcons: Record<Theme, ThemeIcon> = {
-  dark: 'moon-outline',
-  light: 'sunny-outline',
-  system: 'phone-portrait-outline',
+const themeIcons: Record<Theme, DuotoneIconName> = {
+  dark: 'moon',
+  light: 'sun',
+  system: 'phone',
 }
 
 export function ShellUiThemeSwitcher() {
@@ -48,7 +47,7 @@ function ThemeSwitcherItem({
   label,
   onPress,
 }: {
-  icon: ThemeIcon
+  icon: DuotoneIconName
   isSelected: boolean
   label: string
   onPress(): void
@@ -66,7 +65,7 @@ function ThemeSwitcherItem({
       )}
       onPress={onPress}
     >
-      <Ionicons color={color} name={icon} size={22} />
+      <DuotoneIcon color={color} name={icon} size={22} />
       <Text className={cn('text-sm font-semibold', isSelected ? 'text-accent' : 'text-muted')}>{label}</Text>
     </Pressable>
   )

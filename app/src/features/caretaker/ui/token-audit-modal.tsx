@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
 import { Chip } from 'heroui-native/chip'
@@ -8,6 +7,7 @@ import { Modal, Pressable, ScrollView, Text, View } from 'react-native'
 
 import { AnimatedNumber, AnimatedPercent, ChipAnimatedNumber } from '@/components/animated-number'
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
+import { DuotoneRemoveIcon } from '@/components/icons/duotone'
 import { useTokenAudit } from '@/features/caretaker/data-access/use-wally-data'
 import { useCSSVariable } from 'uniwind'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
@@ -26,7 +26,7 @@ function AuditRow({ label, value }: { label: string; value: ReactNode }) {
 }
 
 export function TokenAuditModal({ mint, onClose }: { mint: string | null; onClose: () => void }) {
-  const tintColor = useCSSVariable('--accent') as string
+  const [foregroundColor, tintColor] = useCSSVariable(['--foreground', '--accent']) as [string, string]
   const { data, isLoading, error, refetch } = useTokenAudit(mint)
 
   return (
@@ -38,7 +38,7 @@ export function TokenAuditModal({ mint, onClose }: { mint: string | null; onClos
               {data ? `${data.name} (${data.symbol})` : 'Token Security Audit'}
             </Text>
             <Pressable accessibilityLabel="Close audit" accessibilityRole="button" onPress={onClose}>
-              <Ionicons color={tintColor} name="close-circle-outline" size={26} />
+              <DuotoneRemoveIcon color={foregroundColor} size={22} />
             </Pressable>
           </View>
 

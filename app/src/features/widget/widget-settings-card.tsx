@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { useStore } from '@nanostores/react'
 import { useFocusEffect } from 'expo-router'
 import { Button } from 'heroui-native/button'
@@ -8,11 +7,13 @@ import { Separator } from 'heroui-native/separator'
 import { Switch } from 'heroui-native/switch'
 import { useToast } from 'heroui-native/toast'
 import { useCallback, useEffect, useState } from 'react'
-import { Platform, Pressable, Text, useWindowDimensions, View } from 'react-native'
+import { Image, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native'
 import { requestPinWidget, WidgetPreview } from 'react-native-android-widget'
 
 import { useCSSVariable } from 'uniwind'
+import { DuotoneAddIcon, DuotoneFeaturedIcon, DuotonePhoneIcon } from '@/components/icons/duotone'
 import { $widgetRevision, updateWallyWidgetPrefs, WALLY_WIDGET_NAME } from '@/features/widget/sync-widget'
+import { WALLY_WIDGET_POSES } from '@/features/widget/widget-poses'
 import {
   DEFAULT_WIDGET_DATA,
   DEFAULT_WIDGET_PREFS,
@@ -22,7 +23,10 @@ import {
 } from '@/features/widget/widget-storage'
 import { WallyWidget } from '@/widgets/WallyWidget'
 
-const FIELD_CHECKBOX_ITEMS: { key: Exclude<keyof WidgetPrefs, 'privacyMode'>; label: string; description: string }[] = [
+type BooleanFieldPrefKey = Exclude<keyof WidgetPrefs, 'privacyMode' | 'wallyPose'>
+
+const FIELD_CHECKBOX_ITEMS: { key: BooleanFieldPrefKey; label: string; description: string }[] = [
+  { key: 'showWallyMessage', label: 'Wally Short Message', description: "Show Wally's live caretaker quip" },
   { key: 'showPortfolio', label: 'Portfolio Balance', description: 'Show total Solana USD balance' },
   { key: 'showPnl', label: 'Unrealized PnL', description: 'Show open PnL gain or loss' },
   { key: 'showTrappedRent', label: 'Claim Rent Pill', description: 'Show reclaimable SOL shortcut' },
@@ -31,7 +35,7 @@ const FIELD_CHECKBOX_ITEMS: { key: Exclude<keyof WidgetPrefs, 'privacyMode'>; la
 ]
 
 export function WidgetSettingsCard({ refreshKey }: { refreshKey?: string }) {
-  const tintColor = useCSSVariable('--accent') as string
+  const foregroundColor = useCSSVariable('--foreground') as string
   const { toast } = useToast()
   const { width: screenWidth } = useWindowDimensions()
   const widgetRevision = useStore($widgetRevision)
@@ -74,7 +78,7 @@ export function WidgetSettingsCard({ refreshKey }: { refreshKey?: string }) {
     [widgetData, widgetPrefs],
   )
 
-  async function handleTogglePref(key: keyof WidgetPrefs, value: boolean) {
+  async function handleUpdatePref<K extends keyof WidgetPrefs>(key: K, value: WidgetPrefs[K]) {
     const optimistic = { ...widgetPrefs, [key]: value }
     setWidgetPrefs(optimistic)
     const saved = await updateWallyWidgetPrefs({ [key]: value })
@@ -119,7 +123,7 @@ export function WidgetSettingsCard({ refreshKey }: { refreshKey?: string }) {
     <Card className="gap-4 p-5">
       <View className="gap-1">
         <View className="flex-row items-center gap-2">
-          <Ionicons color={tintColor} name="grid-outline" size={22} />
+          <DuotonePhoneIcon color={foregroundColor} size={22} />
           <Card.Title className="flex-1 text-lg font-bold">Home Screen Widget</Card.Title>
         </View>
         <Card.Description className="leading-relaxed">
@@ -137,6 +141,37 @@ export function WidgetSettingsCard({ refreshKey }: { refreshKey?: string }) {
         />
       </View>
 
+      <View className="gap-2.5">
+        <Text className="text-xs font-bold uppercase tracking-wider text-muted">Wally Face Pose</Text>
+        <View className="flex-row flex-wrap gap-2">
+          {WALLY_WIDGET_POSES.map((pose) => {
+            const isSelected = widgetPrefs.wallyPose === pose.id
+            return (
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ selected: isSelected }}
+                className={`items-center gap-1 rounded-2xl border px-2.5 py-2 ${
+                  isSelected ? 'border-accent bg-accent/15' : 'border-border bg-surface-secondary'
+                }`}
+                key={pose.id}
+                onPress={() => void handleUpdatePref('wallyPose', pose.id)}
+              >
+                <View className="h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-black">
+                  {pose.image ? (
+                    <Image resizeMode="contain" source={pose.image} style={{ height: 38, width: 38 }} />
+                  ) : (
+                    <DuotoneFeaturedIcon color={foregroundColor} size={18} />
+                  )}
+                </View>
+                <Text className={`text-[11px] font-semibold ${isSelected ? 'text-foreground' : 'text-muted'}`}>
+                  {pose.label}
+                </Text>
+              </Pressable>
+            )
+          })}
+        </View>
+      </View>
+
       <View className="gap-3">
         <Text className="text-xs font-bold uppercase tracking-wider text-muted">Visible Widget Fields</Text>
         {FIELD_CHECKBOX_ITEMS.map((item) => (
@@ -145,7 +180,7 @@ export function WidgetSettingsCard({ refreshKey }: { refreshKey?: string }) {
             accessibilityState={{ checked: widgetPrefs[item.key] }}
             className="flex-row items-center justify-between gap-3 py-0.5"
             key={item.key}
-            onPress={() => void handleTogglePref(item.key, !widgetPrefs[item.key])}
+            onPress={() => void handleUpdatePref(item.key, !widgetPrefs[item.key])}
           >
             <View className="flex-1">
               <Text className="text-sm font-semibold text-foreground">{item.label}</Text>
@@ -154,7 +189,7 @@ export function WidgetSettingsCard({ refreshKey }: { refreshKey?: string }) {
             <Checkbox
               accessibilityLabel={`Toggle ${item.label}`}
               isSelected={widgetPrefs[item.key]}
-              onSelectedChange={(nextValue) => void handleTogglePref(item.key, nextValue)}
+              onSelectedChange={(nextValue) => void handleUpdatePref(item.key, nextValue)}
               variant="secondary"
             />
           </Pressable>
@@ -170,14 +205,14 @@ export function WidgetSettingsCard({ refreshKey }: { refreshKey?: string }) {
           <Switch
             accessibilityLabel="Toggle Privacy Mode"
             isSelected={widgetPrefs.privacyMode}
-            onSelectedChange={(nextValue) => void handleTogglePref('privacyMode', nextValue)}
+            onSelectedChange={(nextValue) => void handleUpdatePref('privacyMode', nextValue)}
           />
         </View>
       </View>
 
       <Button isDisabled={isPinning} onPress={() => void handlePinWidget()} size="md" variant="primary">
         <View className="flex-row items-center gap-2">
-          <Ionicons color="#FFFFFF" name="add-circle-outline" size={18} />
+          <DuotoneAddIcon color="#FFFFFF" size={18} />
           <Button.Label>{isPinning ? 'Requesting Pin...' : 'Pin Widget to Home Screen'}</Button.Label>
         </View>
       </Button>

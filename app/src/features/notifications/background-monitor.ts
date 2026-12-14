@@ -1,17 +1,26 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as BackgroundTask from 'expo-background-task'
+import * as Notifications from 'expo-notifications'
 import * as TaskManager from 'expo-task-manager'
 import { Platform } from 'react-native'
 
-import { evaluateWalletHealth } from '@/features/caretaker/health-engine'
+import { evaluateWalletHealth, isSolOrStableHolding } from '@/features/caretaker/health-engine'
 import { resolveCaretakerMood } from '@/features/caretaker/mood-mapper'
 import { createSolanaClient } from '@/features/cluster/data-access/create-solana-client'
-import { getAlertPrefs, getAlertState, setAlertPrefs, setAlertState } from '@/features/notifications/alert-state'
-import { evaluateAlertDiff } from '@/features/notifications/diff-engine'
+import {
+  createDefaultAlertState,
+  getAlertPrefs,
+  getAlertState,
+  setAlertPrefs,
+  updateAlertState,
+} from '@/features/notifications/alert-state'
+import { evaluateAlertDiff, getInsightId } from '@/features/notifications/diff-engine'
 import {
   dispatchAlertNotificationNow,
   ensureNotificationPermission,
+  extendRentCooldownAfterLater,
   initNotificationChannelsAndCategories,
+  NOTIFICATION_ACTION_LATER,
   syncDailyCheckInSchedule,
 } from '@/features/notifications/notification-service'
 import { scanEmptyTokenAccounts } from '@/features/rent/scan-accounts'
@@ -20,10 +29,12 @@ import {
   fetchCryptoNews,
   fetchMarketPulse,
   fetchWalletSummary,
+  type CryptoNewsItem,
   type WalletSummaryResponse,
 } from '@/services/proxy-client'
 
 export const WALLY_GUARD_TASK_NAME = 'wally-background-guard-task'
+export const WALLY_NOTIFICATION_ACTION_TASK_NAME = 'wally-notification-action-task'
 const MONITOR_TARGET_KEY = 'wally:monitor_target'
 
 export interface MonitoredWalletTarget {
@@ -106,9 +117,33 @@ export async function setMonitoredWalletTarget(target: MonitoredWalletTarget | n
   }
 }
 
+function mergeDeduplicatedArticles(...lists: CryptoNewsItem[][]): CryptoNewsItem[] {
+  const seen = new Set<string>()
+  const merged: CryptoNewsItem[] = []
+  for (const list of lists) {
+    for (const item of list) {
+      const id = getInsightId(item)
+      if (!seen.has(id)) {
+        seen.add(id)
+        merged.push(item)
+      }
+    }
+  }
+  return merged
+}
+
+function pickPrimaryBagCoinId(walletSummary: WalletSummaryResponse | null): string {
+  if (!walletSummary) return 'solana'
+  const sorted = [...walletSummary.holdings]
+    .filter((h) => Boolean(h.coingeckoCoinId) && !isSolOrStableHolding(h) && h.valueUsd >= 5)
+    .sort((a, b) => b.valueUsd - a.valueUsd)
+  return sorted[0]?.coingeckoCoinId ?? 'solana'
+}
+
 export async function runGuardScan(options?: {
   targetOverride?: MonitoredWalletTarget | null
   bypassCooldowns?: boolean
+  resetBaseline?: boolean
 }): Promise<GuardScanReport> {
   const target = options?.targetOverride ?? (await getMonitoredWalletTarget())
   if (!target) {
@@ -121,14 +156,23 @@ export async function runGuardScan(options?: {
     }
   }
 
-  const [prefs, prevState] = await Promise.all([getAlertPrefs(), getAlertState()])
+  const [prefs, storedState] = await Promise.all([getAlertPrefs(), getAlertState()])
+  const prevState = options?.resetBaseline
+    ? {
+        ...createDefaultAlertState(),
+        lastOpenedDateKey: storedState.lastOpenedDateKey,
+        streakDays: storedState.streakDays,
+        dailyCheckInNotificationId: storedState.dailyCheckInNotificationId,
+      }
+    : storedState
+
   const client = createSolanaClient({
     id: 'solana:mainnet',
     label: 'Background Guard RPC',
     url: target.rpcUrl,
   })
 
-  const [walletSummary, marketPulse, newsRes, rentScan] = await Promise.all([
+  const [walletSummary, marketPulse, generalNewsRes, rentScan] = await Promise.all([
     fetchWalletSummary(target.address).catch(() => null),
     fetchMarketPulse().catch(() => null),
     fetchCryptoNews({ perPage: 8 }).catch(() => null),
@@ -136,6 +180,10 @@ export async function runGuardScan(options?: {
       ? scanEmptyTokenAccounts(client, target.address).catch(() => null)
       : Promise.resolve(null),
   ])
+
+  const primaryCoinId = pickPrimaryBagCoinId(walletSummary)
+  const bagNewsRes = await fetchCryptoNews({ coinId: primaryCoinId, perPage: 6 }).catch(() => null)
+  const combinedArticles = mergeDeduplicatedArticles(bagNewsRes?.articles ?? [], generalNewsRes?.articles ?? [])
 
   const evaluation = evaluateWalletHealth(walletSummary, rentScan, marketPulse)
   const moodResult = resolveCaretakerMood(
@@ -166,6 +214,7 @@ export async function runGuardScan(options?: {
     poolSafe,
     fearGreedValue: fg ? fg.value : null,
     fearGreedLabel: fg ? fg.label : 'F&G',
+    shortMessage: moodResult.headline,
     updatedAt: new Date().toISOString(),
   })
 
@@ -176,7 +225,7 @@ export async function runGuardScan(options?: {
     walletSummary,
     rentScan,
     marketPulse,
-    articles: newsRes?.articles ?? [],
+    articles: combinedArticles,
     bypassCooldowns: options?.bypassCooldowns,
   })
 
@@ -186,18 +235,31 @@ export async function runGuardScan(options?: {
     const id = await dispatchAlertNotificationNow(diff.emittedAlert)
     if (id) {
       alertSentTitle = diff.emittedAlert.title
-      await setAlertState(diff.nextState)
+      await updateAlertState((latest) => ({
+        ...diff.nextState,
+        lastOpenedDateKey: latest.lastOpenedDateKey ?? diff.nextState.lastOpenedDateKey,
+        streakDays: Math.max(latest.streakDays, diff.nextState.streakDays),
+        dailyCheckInNotificationId: latest.dailyCheckInNotificationId ?? diff.nextState.dailyCheckInNotificationId,
+      }))
     } else {
       permissionBlocked = true
       // Keep baseline cooldowns intact so the alert can still fire once permission is granted
-      await setAlertState({
+      await updateAlertState((latest) => ({
         ...diff.nextState,
         cooldowns: prevState.cooldowns,
         nonCriticalDailyCount: prevState.nonCriticalDailyCount,
-      })
+        lastOpenedDateKey: latest.lastOpenedDateKey ?? diff.nextState.lastOpenedDateKey,
+        streakDays: Math.max(latest.streakDays, diff.nextState.streakDays),
+        dailyCheckInNotificationId: latest.dailyCheckInNotificationId ?? diff.nextState.dailyCheckInNotificationId,
+      }))
     }
   } else {
-    await setAlertState(diff.nextState)
+    await updateAlertState((latest) => ({
+      ...diff.nextState,
+      lastOpenedDateKey: latest.lastOpenedDateKey ?? diff.nextState.lastOpenedDateKey,
+      streakDays: Math.max(latest.streakDays, diff.nextState.streakDays),
+      dailyCheckInNotificationId: latest.dailyCheckInNotificationId ?? diff.nextState.dailyCheckInNotificationId,
+    }))
   }
 
   const parts = [
@@ -221,7 +283,7 @@ export async function runGuardScan(options?: {
   }
 }
 
-// Register WorkManager background task headlessly at module evaluation time
+// Register WorkManager background task & headless notification action task at module evaluation time
 if (Platform.OS !== 'web' && !TaskManager.isTaskDefined(WALLY_GUARD_TASK_NAME)) {
   TaskManager.defineTask(WALLY_GUARD_TASK_NAME, async () => {
     try {
@@ -237,6 +299,26 @@ if (Platform.OS !== 'web' && !TaskManager.isTaskDefined(WALLY_GUARD_TASK_NAME)) 
       return BackgroundTask.BackgroundTaskResult.Failed
     }
   })
+}
+
+if (Platform.OS !== 'web' && !TaskManager.isTaskDefined(WALLY_NOTIFICATION_ACTION_TASK_NAME)) {
+  TaskManager.defineTask<Notifications.NotificationTaskPayload>(
+    WALLY_NOTIFICATION_ACTION_TASK_NAME,
+    async ({ data }) => {
+      try {
+        if (data && typeof data === 'object' && 'actionIdentifier' in data) {
+          if (data.actionIdentifier === NOTIFICATION_ACTION_LATER) {
+            const reqId = data.notification?.request?.identifier
+            await extendRentCooldownAfterLater(reqId)
+          }
+        }
+        return Notifications.BackgroundNotificationTaskResult.NoData
+      } catch {
+        return Notifications.BackgroundNotificationTaskResult.Failed
+      }
+    },
+  )
+  void Notifications.registerTaskAsync(WALLY_NOTIFICATION_ACTION_TASK_NAME).catch(() => {})
 }
 
 export async function enableBackgroundGuard(): Promise<{ granted: boolean; registered: boolean }> {

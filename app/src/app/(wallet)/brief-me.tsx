@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { useStore } from '@nanostores/react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useRouter } from 'expo-router'
@@ -39,7 +38,14 @@ import { TokenAuditModal } from '@/features/caretaker/ui/token-audit-modal'
 import { Wally3DView } from '@/features/caretaker/ui/wally-3d-view'
 import { SkyGradientBackdrop, StaggeredTopLine } from '@/features/caretaker/ui/wally-hero-backdrop'
 import { pickReactionAnimation, type WallyAnimationName } from '@/features/caretaker/wally-animation'
-import { ArrowUpRight, Refresh } from '@/components/icons/other-icons'
+import {
+  DuotoneAlertsIcon,
+  DuotoneCompassIcon,
+  DuotoneDownloadIcon,
+  DuotoneFeaturedIcon,
+  DuotoneSecureIcon,
+  DuotoneUpIcon,
+} from '@/components/icons/duotone'
 import { useCSSVariable, useUniwind } from 'uniwind'
 
 export default function BriefMeScreen() {
@@ -50,12 +56,13 @@ export default function BriefMeScreen() {
   const briefIndex = useStore($briefIndex)
   const { theme } = useUniwind()
   const isDark = theme === 'dark'
-  const [pageBgColor, primaryColor, borderColor, tintColor] = useCSSVariable([
+  const [pageBgColor, primaryColor, borderColor, foregroundColor, tintColor] = useCSSVariable([
     '--background',
     '--surface',
     '--border',
+    '--foreground',
     '--accent',
-  ]) as [string, string, string, string]
+  ]) as [string, string, string, string, string]
   const { playChirpSound, playTapSound } = useWallyAudio()
 
   const connectedAddress = account ? String(account.address) : null
@@ -351,14 +358,18 @@ export default function BriefMeScreen() {
           <View className="flex-row" style={{ gap: 10 }}>
             <Button className="flex-1" isDisabled={isScanning} onPress={handleNextReadout} size="md" variant="primary">
               <View className="flex-row items-center gap-1.5">
-                <Ionicons color="#FFFFFF" name={activeReadout.mode === 'roast' ? 'flame' : 'sparkles'} size={16} />
+                {activeReadout.mode === 'roast' ? (
+                  <DuotoneAlertsIcon color="#FFFFFF" size={16} />
+                ) : (
+                  <DuotoneFeaturedIcon color="#FFFFFF" size={16} />
+                )}
                 <Button.Label>{readouts.length > 1 ? 'Next Readout' : 'Scan Again'}</Button.Label>
               </View>
             </Button>
 
             <Button className="flex-1" isDisabled={isScanning} onPress={handleRescan} size="md" variant="outline">
               <View className="flex-row items-center gap-1.5">
-                <Refresh color={tintColor} size={16} />
+                <DuotoneDownloadIcon color={foregroundColor} size={16} />
                 <Button.Label>Re-scan Live</Button.Label>
               </View>
             </Button>
@@ -374,7 +385,7 @@ export default function BriefMeScreen() {
               variant="secondary"
             >
               <View className="flex-row items-center gap-1.5">
-                <Ionicons color={tintColor} name="shield-checkmark-outline" size={16} />
+                <DuotoneSecureIcon color={foregroundColor} size={16} />
                 <Button.Label>Audit Pool &amp; Top Holders</Button.Label>
               </View>
             </Button>
@@ -390,7 +401,7 @@ export default function BriefMeScreen() {
               variant="secondary"
             >
               <View className="flex-row items-center gap-1.5">
-                <ArrowUpRight color={tintColor} size={16} />
+                <DuotoneUpIcon color={foregroundColor} size={16} />
                 <Button.Label>Read Full Article</Button.Label>
               </View>
             </Button>
@@ -409,7 +420,7 @@ export default function BriefMeScreen() {
             }}
           >
             <View className="flex-row items-center gap-1.5">
-              <Ionicons color={tintColor} name="bar-chart-outline" size={16} />
+              <DuotoneCompassIcon color={foregroundColor} size={16} />
               <Text className="text-sm font-semibold text-neutral-900 dark:text-white">
                 Open Full CoinGecko /insights
               </Text>

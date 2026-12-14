@@ -1,7 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
-import type { ComponentProps, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Text, View } from 'react-native'
 import { useCSSVariable } from 'uniwind'
+
+import { DuotoneIcon, type DuotoneIconName } from '@/components/icons/duotone'
 
 export function useNavigationHeaderOptions() {
   const [backgroundColor, foregroundColor, tintColor] = useCSSVariable([
@@ -50,17 +51,17 @@ export function ShellUiPageHeader({
 export function ShellUiHeaderTitle({
   foregroundColor,
   icon,
-  tintColor,
+  tintColor: _tintColor,
   title,
 }: {
   foregroundColor: string
-  icon: ComponentProps<typeof Ionicons>['name']
+  icon: DuotoneIconName
   tintColor: string
   title: string
 }) {
   return (
     <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
-      <Ionicons color={tintColor} name={icon} size={22} />
+      <DuotoneIcon color={foregroundColor} name={icon} size={22} />
       <Text style={{ color: foregroundColor, fontFamily: 'Manrope_600SemiBold', fontSize: 20 }}>{title}</Text>
     </View>
   )

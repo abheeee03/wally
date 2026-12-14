@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { getExplorerUrl, useMobileWallet } from '@wallet-ui/react-native-kit'
 import type { Account } from '@wallet-ui/react-native-kit'
 import * as Linking from 'expo-linking'
@@ -9,7 +8,7 @@ import { Pressable, Text, View } from 'react-native'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { AnimatedNumber } from '@/components/animated-number'
-import { ArrowUpRight, Refresh } from '@/components/icons/other-icons'
+import { DuotoneCompassIcon, DuotoneDownloadIcon, DuotoneUpIcon } from '@/components/icons/duotone'
 import { useCSSVariable } from 'uniwind'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { useGetTransactionSignatures } from '@/features/wallet/data-access/use-get-transaction-signatures'
@@ -112,7 +111,7 @@ export function WalletFeatureActivity() {
 
 function WalletFeatureActivityList({ account }: { account: Account }) {
   const { cluster } = useAppCluster()
-  const tintColor = useCSSVariable('--accent') as string
+  const foregroundColor = useCSSVariable('--foreground') as string
   const activity = useGetTransactionSignatures(account.address)
   const transactions = activity.data
   const groups = groupTransactionsByDate(transactions ?? [])
@@ -126,7 +125,7 @@ function WalletFeatureActivityList({ account }: { account: Account }) {
           <View className="gap-1">
             <View className="flex-row items-center justify-between gap-3">
               <View className="flex-row items-center gap-2">
-                <Ionicons color={tintColor} name="time-outline" size={22} />
+                <DuotoneCompassIcon color={foregroundColor} size={22} />
                 <Card.Title className="text-xl font-bold">Activity</Card.Title>
               </View>
               <Button
@@ -137,7 +136,7 @@ function WalletFeatureActivityList({ account }: { account: Account }) {
                 variant="ghost"
                 onPress={() => void activity.refetch()}
               >
-                <Refresh color={tintColor} size={20} />
+                <DuotoneDownloadIcon color={foregroundColor} size={20} />
               </Button>
             </View>
             <Card.Description className="leading-relaxed">
@@ -195,7 +194,7 @@ function WalletFeatureActivityList({ account }: { account: Account }) {
                                 {ellipsify(transaction.signature)}
                               </Text>
                             </Pressable>
-                            <ArrowUpRight color={tintColor} size={16} />
+                            <DuotoneUpIcon color={foregroundColor} size={16} />
                           </View>
                           <Chip color={transactionStatus.color} size="sm" variant="soft">
                             {transactionStatus.label}

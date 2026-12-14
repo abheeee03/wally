@@ -1,10 +1,15 @@
 'use no memo'
 
 import React from 'react'
-import { FlexWidget, type HexColor, ImageWidget, TextWidget } from 'react-native-android-widget'
+import { FlexWidget, type HexColor, ImageWidget, type ImageWidgetSource, TextWidget } from 'react-native-android-widget'
 
-import splashIcon from '@/assets/images/splash-icon.png'
 import type { WallyMood } from '@/features/caretaker/types'
+import {
+  resolveWidgetPose,
+  resolveWidgetShortMessage,
+  WALLY_POSE_IMAGES,
+  type ResolvedWidgetPose,
+} from '@/features/widget/widget-poses'
 import type { WidgetData, WidgetPrefs } from '@/features/widget/widget-storage'
 
 const MOOD_COLORS: Record<WallyMood, HexColor> = {
@@ -15,34 +20,45 @@ const MOOD_COLORS: Record<WallyMood, HexColor> = {
   sleeping: '#64748B',
 }
 
-const MOOD_LABELS: Record<WallyMood, string> = {
-  happy: 'Healthy',
-  celebrating: 'Swept!',
-  alert: 'Alert',
-  worried: 'Risk',
-  sleeping: 'Idle',
+const POSE_BORDER_COLORS: Record<ResolvedWidgetPose, HexColor> = {
+  happy: '#144234',
+  celebrating: '#123A52',
+  alert: '#4A310B',
+  worried: '#4C141B',
 }
 
-function formatUpdatedTime(iso: string): string {
+const MOOD_LABELS: Record<WallyMood, string> = {
+  happy: 'Healthy',
+  celebrating: 'Hyped',
+  alert: 'Alert',
+  worried: 'Risk',
+  sleeping: 'Calm',
+}
+
+function formatUpdatedClock(iso: string): string {
   if (!iso) return 'Live'
   const ts = Date.parse(iso)
   if (!Number.isFinite(ts)) return 'Live'
   const d = new Date(ts)
   const hh = String(d.getHours()).padStart(2, '0')
   const mm = String(d.getMinutes()).padStart(2, '0')
-  return `Synced ${hh}:${mm}`
+  return `${hh}:${mm}`
 }
 
 export function WallyWidget({ data, prefs }: { data: WidgetData; prefs: WidgetPrefs }) {
-  const moodColor = MOOD_COLORS[data.mood] ?? '#14F195'
+  const effectivePose = resolveWidgetPose(data.mood, prefs.wallyPose)
+  const poseImage = WALLY_POSE_IMAGES[effectivePose] as ImageWidgetSource
+  const moodColor = prefs.wallyPose !== 'auto' ? MOOD_COLORS[effectivePose] : (MOOD_COLORS[data.mood] ?? '#14F195')
+  const poseBorderColor = POSE_BORDER_COLORS[effectivePose]
+
   const maskedValue = '$••••'
   const portfolioText = prefs.privacyMode ? maskedValue : data.portfolioUsd
   const pnlText = prefs.privacyMode ? maskedValue : data.pnlText
-  const hasAnyStat =
-    prefs.showPortfolio || prefs.showPnl || prefs.showTrappedRent || prefs.showPoolSafety || prefs.showMarketPulse
+  const shortMessage = resolveWidgetShortMessage(data)
 
-  const pulseSummary =
-    data.fearGreedValue !== null ? `F&G ${data.fearGreedValue} · ${data.fearGreedLabel}` : data.fearGreedLabel
+  const hasHeroNumbers = data.connected && (prefs.showPortfolio || prefs.showPnl)
+  const hasBottomPills = data.connected && (prefs.showTrappedRent || prefs.showPoolSafety || prefs.showMarketPulse)
+  const rentIsClaimable = data.trappedRentSol !== '—' && Number.parseFloat(data.trappedRentSol) > 0
 
   return (
     <FlexWidget
@@ -51,16 +67,17 @@ export function WallyWidget({ data, prefs }: { data: WidgetData; prefs: WidgetPr
       style={{
         height: 'match_parent',
         width: 'match_parent',
-        backgroundColor: '#0B101B',
-        borderRadius: 22,
+        backgroundColor: '#000000',
+        borderRadius: 24,
         borderWidth: 1,
-        borderColor: '#1E293B',
-        padding: 14,
+        borderColor: '#1E222A',
+        padding: 12,
         flexDirection: 'column',
         justifyContent: 'space-between',
+        flexGap: 8,
       }}
     >
-      {/* Header Row */}
+      {/* Top OLED Header Row (WattsOn / Nothing modular style) */}
       <FlexWidget
         style={{
           width: 'match_parent',
@@ -73,185 +90,142 @@ export function WallyWidget({ data, prefs }: { data: WidgetData; prefs: WidgetPr
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            flexGap: 8,
+            flexGap: 7,
           }}
         >
           <FlexWidget
             style={{
-              backgroundColor: '#132033',
-              borderRadius: 10,
-              borderWidth: 1,
-              borderColor: '#1E293B',
-              paddingHorizontal: 7,
-              paddingVertical: 4,
-              flexDirection: 'row',
-              alignItems: 'center',
-              flexGap: 5,
-            }}
-          >
-            <ImageWidget image={splashIcon} imageHeight={13} imageWidth={13} />
-            <TextWidget
-              style={{
-                color: '#14F195',
-                fontSize: 10,
-                fontWeight: 'bold',
-                letterSpacing: 0.6,
-              }}
-              text="WALLY"
-            />
-          </FlexWidget>
-
-          <FlexWidget
-            style={{
-              width: 8,
-              height: 8,
+              width: 10,
+              height: 10,
               borderRadius: 999,
               backgroundColor: moodColor,
             }}
           />
-
           <TextWidget
-            maxLines={1}
             style={{
               color: '#F8FAFC',
-              fontSize: 13,
+              fontSize: 12,
               fontWeight: 'bold',
+              letterSpacing: 1.0,
             }}
-            text={data.connected ? data.displayName : 'Wally'}
-            truncate="END"
+            text="WALLY"
           />
-        </FlexWidget>
-
-        {data.connected && prefs.showMarketPulse ? (
           <FlexWidget
-            clickAction="OPEN_URI"
-            clickActionData={{ uri: 'wally://insights' }}
             style={{
-              backgroundColor: '#111A2B',
+              backgroundColor: '#11141B',
               borderRadius: 999,
               borderWidth: 1,
-              borderColor: '#1E293B',
-              paddingHorizontal: 9,
-              paddingVertical: 4,
+              borderColor: '#1F242E',
+              paddingHorizontal: 7,
+              paddingVertical: 2,
             }}
           >
             <TextWidget
-              maxLines={1}
               style={{
-                color: '#CBD5E1',
-                fontSize: 10,
-                fontWeight: '600',
+                color: moodColor,
+                fontSize: 9,
+                fontWeight: 'bold',
               }}
-              text={pulseSummary}
-              truncate="END"
+              text={data.connected ? MOOD_LABELS[data.mood] : 'Idle'}
             />
           </FlexWidget>
-        ) : !data.connected ? (
-          <FlexWidget
+        </FlexWidget>
+
+        <FlexWidget
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            flexGap: 6,
+          }}
+        >
+          <TextWidget
+            maxLines={1}
             style={{
-              backgroundColor: '#111A2B',
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: '#1E293B',
-              paddingHorizontal: 9,
-              paddingVertical: 4,
+              color: '#E2E8F0',
+              fontSize: 11,
+              fontWeight: '600',
             }}
-          >
+            text={data.connected ? data.displayName : 'Solana Caretaker'}
+            truncate="END"
+          />
+          {data.connected ? (
             <TextWidget
               style={{
                 color: '#64748B',
                 fontSize: 10,
-                fontWeight: 'bold',
+                fontWeight: '500',
               }}
-              text="SLEEPING"
+              text={formatUpdatedClock(data.updatedAt)}
             />
-          </FlexWidget>
-        ) : null}
+          ) : null}
+        </FlexWidget>
       </FlexWidget>
 
-      {/* Main Content */}
-      {!data.connected ? (
+      {/* Main Split Bento Stage: Left Metrics + Message, Right Wally Face Render */}
+      <FlexWidget
+        style={{
+          width: 'match_parent',
+          flex: 1,
+          flexDirection: 'row',
+          alignItems: 'center',
+          flexGap: 9,
+        }}
+      >
+        {/* Left Bento Column */}
         <FlexWidget
-          clickAction="OPEN_APP"
           style={{
-            width: 'match_parent',
             flex: 1,
-            justifyContent: 'center',
-            paddingVertical: 6,
-            flexGap: 4,
-          }}
-        >
-          <TextWidget
-            style={{
-              color: '#F8FAFC',
-              fontSize: 16,
-              fontWeight: 'bold',
-            }}
-            text="Tap to wake Wally"
-          />
-          <TextWidget
-            maxLines={2}
-            style={{
-              color: '#94A3B8',
-              fontSize: 11,
-            }}
-            text="Connect your wallet or enable Demo Wallet for live CoinGecko stats"
-          />
-        </FlexWidget>
-      ) : !hasAnyStat ? (
-        <FlexWidget
-          clickAction="OPEN_APP"
-          style={{
-            width: 'match_parent',
-            flex: 1,
-            justifyContent: 'center',
-            paddingVertical: 6,
-          }}
-        >
-          <TextWidget
-            style={{
-              color: '#94A3B8',
-              fontSize: 12,
-            }}
-            text="All stats hidden · Enable toggles in Settings"
-          />
-        </FlexWidget>
-      ) : (
-        <FlexWidget
-          style={{
-            width: 'match_parent',
-            flexDirection: 'row',
-            alignItems: 'center',
+            height: 'match_parent',
+            flexDirection: 'column',
             justifyContent: 'space-between',
-            flexGap: 10,
+            flexGap: 6,
           }}
         >
-          {prefs.showPortfolio || prefs.showPnl ? (
-            <FlexWidget
-              clickAction="OPEN_URI"
-              clickActionData={{ uri: 'wally://portfolio' }}
-              style={{
-                flex: 1,
-                flexDirection: 'column',
-                flexGap: 2,
-              }}
-            >
-              {prefs.showPortfolio ? (
-                <TextWidget
-                  style={{
-                    color: '#64748B',
-                    fontSize: 10,
-                    fontWeight: 'bold',
-                    letterSpacing: 0.5,
-                  }}
-                  text="PORTFOLIO"
-                />
-              ) : null}
+          {/* Primary Metric + Wally Short Message Tile */}
+          <FlexWidget
+            clickAction="OPEN_URI"
+            clickActionData={{ uri: 'wally://portfolio' }}
+            style={{
+              width: 'match_parent',
+              flex: 1,
+              backgroundColor: '#0B0E14',
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: '#1A1F28',
+              paddingHorizontal: 11,
+              paddingVertical: 8,
+              flexDirection: 'column',
+              justifyContent: 'center',
+              flexGap: 4,
+            }}
+          >
+            {!data.connected ? (
+              <TextWidget
+                style={{
+                  color: '#F8FAFC',
+                  fontSize: 16,
+                  fontWeight: 'bold',
+                }}
+                text="Tap to wake Wally"
+              />
+            ) : null}
 
+            {!data.connected && prefs.showWallyMessage ? (
+              <TextWidget
+                maxLines={2}
+                style={{
+                  color: '#94A3B8',
+                  fontSize: 10,
+                }}
+                text="Connect wallet or Demo mode for live CoinGecko stats"
+              />
+            ) : null}
+
+            {data.connected && hasHeroNumbers ? (
               <FlexWidget
                 style={{
                   flexDirection: 'row',
-                  alignItems: 'center',
+                  alignItems: 'flex-end',
                   flexGap: 6,
                 }}
               >
@@ -259,8 +233,8 @@ export function WallyWidget({ data, prefs }: { data: WidgetData; prefs: WidgetPr
                   <TextWidget
                     maxLines={1}
                     style={{
-                      color: '#F8FAFC',
-                      fontSize: 21,
+                      color: '#FFFFFF',
+                      fontSize: 22,
                       fontWeight: 'bold',
                     }}
                     text={portfolioText}
@@ -273,143 +247,179 @@ export function WallyWidget({ data, prefs }: { data: WidgetData; prefs: WidgetPr
                     maxLines={1}
                     style={{
                       color: data.pnlPositive ? '#14F195' : '#FB7185',
-                      fontSize: 12,
+                      fontSize: prefs.showPortfolio ? 12 : 19,
                       fontWeight: 'bold',
                     }}
                     text={pnlText}
                   />
                 ) : null}
               </FlexWidget>
-            </FlexWidget>
-          ) : (
-            <FlexWidget style={{ flex: 1 }} />
-          )}
+            ) : null}
 
-          {prefs.showPoolSafety ? (
+            {data.connected && prefs.showWallyMessage ? (
+              <TextWidget
+                maxLines={hasHeroNumbers ? 1 : 2}
+                style={{
+                  color: '#CBD5E1',
+                  fontSize: hasHeroNumbers ? 10 : 12,
+                  fontWeight: hasHeroNumbers ? '500' : '600',
+                }}
+                text={shortMessage}
+                truncate="END"
+              />
+            ) : null}
+
+            {data.connected && !prefs.showWallyMessage && !hasHeroNumbers ? (
+              <TextWidget
+                style={{
+                  color: '#64748B',
+                  fontSize: 11,
+                }}
+                text="Customize fields in Settings"
+              />
+            ) : null}
+
+            {data.connected ? (
+              <FlexWidget
+                style={{
+                  width: 'match_parent',
+                  height: 4,
+                  borderRadius: 999,
+                  backgroundColor: '#1B212C',
+                  marginTop: 2,
+                  flexDirection: 'row',
+                }}
+              >
+                <FlexWidget
+                  style={{
+                    width: data.poolSafe ? 92 : 52,
+                    height: 4,
+                    borderRadius: 999,
+                    backgroundColor: moodColor,
+                  }}
+                />
+              </FlexWidget>
+            ) : null}
+          </FlexWidget>
+
+          {/* Bottom Modular Bento Option Pills (only shows what user enabled) */}
+          {hasBottomPills ? (
             <FlexWidget
-              clickAction="OPEN_URI"
-              clickActionData={{ uri: 'wally://portfolio' }}
               style={{
-                backgroundColor: '#111A2B',
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: data.poolSafe ? '#134E4A' : '#7F1D1D',
-                paddingHorizontal: 10,
-                paddingVertical: 7,
-                flexDirection: 'column',
-                alignItems: 'flex-end',
-                flexGap: 2,
+                width: 'match_parent',
+                flexDirection: 'row',
+                alignItems: 'center',
+                flexGap: 6,
               }}
             >
-              <TextWidget
-                style={{
-                  color: '#94A3B8',
-                  fontSize: 9,
-                  fontWeight: 'bold',
-                  letterSpacing: 0.5,
-                }}
-                text="POOL SAFETY"
-              />
-              <TextWidget
-                maxLines={1}
-                style={{
-                  color: data.poolSafe ? '#14F195' : '#FB7185',
-                  fontSize: 12,
-                  fontWeight: 'bold',
-                }}
-                text={data.poolSafetyText}
-              />
+              {prefs.showTrappedRent ? (
+                <FlexWidget
+                  clickAction="OPEN_URI"
+                  clickActionData={{ uri: 'wally://reclaim' }}
+                  style={{
+                    flex: 1,
+                    backgroundColor: rentIsClaimable ? '#0A221A' : '#0B0E14',
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: rentIsClaimable ? '#14F195' : '#1A1F28',
+                    paddingHorizontal: 8,
+                    paddingVertical: 6,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <TextWidget
+                    maxLines={1}
+                    style={{
+                      color: rentIsClaimable ? '#14F195' : '#94A3B8',
+                      fontSize: 10,
+                      fontWeight: 'bold',
+                    }}
+                    text={rentIsClaimable ? `+${data.trappedRentSol} SOL` : 'No Rent'}
+                    truncate="END"
+                  />
+                </FlexWidget>
+              ) : null}
+
+              {prefs.showPoolSafety ? (
+                <FlexWidget
+                  clickAction="OPEN_URI"
+                  clickActionData={{ uri: 'wally://portfolio' }}
+                  style={{
+                    flex: 1,
+                    backgroundColor: '#0B0E14',
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: data.poolSafe ? '#1A1F28' : '#5F1D24',
+                    paddingHorizontal: 8,
+                    paddingVertical: 6,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <TextWidget
+                    maxLines={1}
+                    style={{
+                      color: data.poolSafe ? '#E2E8F0' : '#FB7185',
+                      fontSize: 10,
+                      fontWeight: 'bold',
+                    }}
+                    text={data.poolSafetyText}
+                    truncate="END"
+                  />
+                </FlexWidget>
+              ) : null}
+
+              {prefs.showMarketPulse ? (
+                <FlexWidget
+                  clickAction="OPEN_URI"
+                  clickActionData={{ uri: 'wally://insights' }}
+                  style={{
+                    flex: 1,
+                    backgroundColor: '#0B0E14',
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: '#1A1F28',
+                    paddingHorizontal: 8,
+                    paddingVertical: 6,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <TextWidget
+                    maxLines={1}
+                    style={{
+                      color: '#CBD5E1',
+                      fontSize: 10,
+                      fontWeight: 'bold',
+                    }}
+                    text={data.fearGreedValue !== null ? `F&G ${data.fearGreedValue}` : data.fearGreedLabel}
+                    truncate="END"
+                  />
+                </FlexWidget>
+              ) : null}
             </FlexWidget>
           ) : null}
         </FlexWidget>
-      )}
 
-      {/* Footer Row */}
-      {data.connected ? (
+        {/* Right Modular Bento Tile: Wally Face Render */}
         <FlexWidget
+          clickAction="OPEN_APP"
           style={{
-            width: 'match_parent',
-            flexDirection: 'row',
+            width: 96,
+            height: 'match_parent',
+            backgroundColor: '#090C12',
+            borderRadius: 18,
+            borderWidth: 1,
+            borderColor: poseBorderColor,
             alignItems: 'center',
-            justifyContent: 'space-between',
+            justifyContent: 'center',
+            overflow: 'hidden',
           }}
         >
-          {prefs.showTrappedRent ? (
-            <FlexWidget
-              clickAction="OPEN_URI"
-              clickActionData={{ uri: 'wally://reclaim' }}
-              style={{
-                backgroundColor: '#0D2620',
-                borderRadius: 999,
-                borderWidth: 1,
-                borderColor: '#14F195',
-                paddingHorizontal: 10,
-                paddingVertical: 4,
-              }}
-            >
-              <TextWidget
-                maxLines={1}
-                style={{
-                  color: '#14F195',
-                  fontSize: 11,
-                  fontWeight: 'bold',
-                }}
-                text={data.trappedRentSol !== '—' ? `Claim Rent · ${data.trappedRentSol} SOL` : 'Claim Rent'}
-              />
-            </FlexWidget>
-          ) : (
-            <FlexWidget
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                flexGap: 4,
-              }}
-            >
-              <TextWidget
-                style={{
-                  color: moodColor,
-                  fontSize: 10,
-                  fontWeight: 'bold',
-                }}
-                text={MOOD_LABELS[data.mood]}
-              />
-            </FlexWidget>
-          )}
-
-          <TextWidget
-            style={{
-              color: '#64748B',
-              fontSize: 10,
-            }}
-            text={`${MOOD_LABELS[data.mood]} · ${formatUpdatedTime(data.updatedAt)}`}
-          />
+          <ImageWidget image={poseImage} imageHeight={94} imageWidth={94} resizeMode="contain" />
         </FlexWidget>
-      ) : (
-        <FlexWidget
-          style={{
-            width: 'match_parent',
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <TextWidget
-            style={{
-              color: '#14F195',
-              fontSize: 10,
-              fontWeight: 'bold',
-            }}
-            text="Solana Caretaker"
-          />
-          <TextWidget
-            style={{
-              color: '#64748B',
-              fontSize: 10,
-            }}
-            text="Powered by CoinGecko"
-          />
-        </FlexWidget>
-      )}
+      </FlexWidget>
     </FlexWidget>
   )
 }

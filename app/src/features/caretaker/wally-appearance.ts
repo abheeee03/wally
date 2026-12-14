@@ -3,13 +3,7 @@ import { createMMKV } from 'react-native-mmkv'
 
 export type WallyModelVariant = 'default' | 'arc' | 'greeny'
 
-export type WallySkinId =
-  | 'bumblebee-pop'
-  | 'arctic-bot'
-  | 'cobalt-minimal'
-  | 'midnight-panda'
-  | 'arc'
-  | 'greeny'
+export type WallySkinId = 'bumblebee-pop' | 'arctic-bot' | 'cobalt-minimal' | 'midnight-panda' | 'arc' | 'greeny'
 
 export interface WallySkinOption {
   eyesAndMouth: string

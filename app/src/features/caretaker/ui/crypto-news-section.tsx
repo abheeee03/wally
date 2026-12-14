@@ -1,11 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { Button } from 'heroui-native/button'
 import { Chip } from 'heroui-native/chip'
 import { Spinner } from 'heroui-native/spinner'
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 
 import { AnimatedRelativeTime } from '@/components/animated-number'
-import { ArrowUpRight, Refresh } from '@/components/icons/other-icons'
+import { DuotoneDownloadIcon, DuotoneMessagesIcon, DuotoneUpIcon } from '@/components/icons/duotone'
 import { useCSSVariable } from 'uniwind'
 
 import type { CryptoNewsItem } from '@/services/proxy-client'
@@ -27,7 +26,11 @@ export function CryptoNewsSection({
   tintColor: string
   onRefresh: () => void
 }) {
-  const [backgroundColor, borderColor] = useCSSVariable(['--surface', '--border']) as [string, string]
+  const [backgroundColor, borderColor, foregroundColor] = useCSSVariable(['--surface', '--border', '--foreground']) as [
+    string,
+    string,
+    string,
+  ]
   const cardSurface = {
     backgroundColor,
     borderColor: isDark ? borderColor : '#FFFFFF',
@@ -50,7 +53,7 @@ export function CryptoNewsSection({
           onPress={onRefresh}
           style={[styles.refreshPill, cardSurface]}
         >
-          <Refresh color={tintColor} size={18} />
+          <DuotoneDownloadIcon color={foregroundColor} size={18} />
         </Pressable>
       </View>
 
@@ -99,7 +102,7 @@ export function CryptoNewsSection({
                   className="items-center justify-center rounded-xl bg-neutral-100 dark:bg-neutral-800"
                   style={{ width: 64, height: 64 }}
                 >
-                  <Ionicons color={tintColor} name="newspaper-outline" size={24} />
+                  <DuotoneMessagesIcon color={foregroundColor} size={24} />
                 </View>
               )}
 
@@ -126,7 +129,7 @@ export function CryptoNewsSection({
                 </View>
               </View>
 
-              <ArrowUpRight color={isDark ? '#71717A' : '#94A3B8'} size={16} />
+              <DuotoneUpIcon color={isDark ? '#71717A' : '#94A3B8'} size={16} />
             </Pressable>
           ))}
         </View>

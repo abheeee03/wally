@@ -1,7 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { useEffect } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated'
+
+import { DuotoneNextIcon, DuotoneRemoveIcon } from '@/components/icons/duotone'
 
 import type { WallyMood } from '@/features/caretaker/types'
 import { MOOD_BACKDROP_STOPS } from '@/features/caretaker/ui/wally-hero-backdrop'
@@ -120,7 +121,7 @@ export function CompanionSpeechBubble({
               onPress={onDismiss}
               style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
             >
-              <Ionicons color={metaColor} name="close-circle" size={16} />
+              <DuotoneRemoveIcon color={metaColor} size={16} />
             </Pressable>
           ) : null}
         </View>
@@ -154,7 +155,7 @@ export function CompanionSpeechBubble({
             <Text className="text-xs font-bold" style={{ color: palette.accent }}>
               {actionLabel}
             </Text>
-            <Ionicons color={palette.accent} name="chevron-forward" size={13} />
+            <DuotoneNextIcon color={palette.accent} size={13} />
           </Pressable>
         </View>
       ) : null}

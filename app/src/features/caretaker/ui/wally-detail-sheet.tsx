@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
 import { Chip } from 'heroui-native/chip'
@@ -7,6 +6,8 @@ import { Spinner } from 'heroui-native/spinner'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useCSSVariable } from 'uniwind'
+
+import { DuotoneCompassIcon, DuotoneInstantIcon } from '@/components/icons/duotone'
 
 import {
   AnimatedNumber,
@@ -74,7 +75,11 @@ export function WallyDetailSheet({
   onInspectPoolMint: (mint: string) => void
 }) {
   const insets = useSafeAreaInsets()
-  const tintColor = useCSSVariable('--accent') as string
+  const [foregroundColor, surfaceSecondaryColor, tintColor] = useCSSVariable([
+    '--foreground',
+    '--surface-secondary',
+    '--accent',
+  ]) as [string, string, string]
 
   const emptyAccounts = rentScan?.emptyAccounts ?? []
   const emptyCount = rentScan?.emptyAccountCount ?? 0
@@ -124,10 +129,14 @@ export function WallyDetailSheet({
                 style={{
                   width: 34,
                   height: 34,
-                  backgroundColor: isDark ? `${tintColor}22` : `${tintColor}18`,
+                  backgroundColor: isDark ? surfaceSecondaryColor : `${tintColor}12`,
                 }}
               >
-                <Ionicons color={tintColor} name={mode === 'rent' ? 'flame' : 'pulse'} size={18} />
+                {mode === 'rent' ? (
+                  <DuotoneInstantIcon color={foregroundColor} size={18} />
+                ) : (
+                  <DuotoneCompassIcon color={foregroundColor} size={18} />
+                )}
               </View>
               <View className="flex-1">
                 <Dialog.Title className="text-lg font-extrabold">

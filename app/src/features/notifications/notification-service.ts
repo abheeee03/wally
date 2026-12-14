@@ -23,7 +23,7 @@ import {
   getAlertPrefs,
   getAlertState,
   getLocalDateKey,
-  setAlertState,
+  updateAlertState,
   wipeAlertState,
 } from '@/features/notifications/alert-state'
 import {
@@ -229,7 +229,7 @@ export async function syncDailyCheckInSchedule(): Promise<string | null> {
   }
 
   if (!prefs.dailyCheckInEnabled || !permitted) {
-    await setAlertState({ ...state, dailyCheckInNotificationId: null })
+    await updateAlertState((latest) => ({ ...latest, dailyCheckInNotificationId: null }))
     return null
   }
 
@@ -267,20 +267,22 @@ export async function syncDailyCheckInSchedule(): Promise<string | null> {
     trigger,
   })
 
-  await setAlertState({ ...state, dailyCheckInNotificationId: id })
+  await updateAlertState((latest) => ({ ...latest, dailyCheckInNotificationId: id }))
   return id
 }
 
 export async function extendRentCooldownAfterLater(notificationId?: string): Promise<void> {
   const nowMs = Date.now()
-  const state = await getAlertState(nowMs)
-  await setAlertState({
-    ...state,
-    cooldowns: {
-      ...state.cooldowns,
-      rent: nowMs + RENT_LATER_COOLDOWN_MS,
-    },
-  })
+  await updateAlertState(
+    (latest) => ({
+      ...latest,
+      cooldowns: {
+        ...latest.cooldowns,
+        rent: nowMs + RENT_LATER_COOLDOWN_MS,
+      },
+    }),
+    nowMs,
+  )
   if (notificationId) {
     try {
       await dismissNotificationAsync(notificationId)

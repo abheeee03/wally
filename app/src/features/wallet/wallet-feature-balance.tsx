@@ -1,5 +1,5 @@
 import { AnimatedSolLamports } from '@/components/animated-number'
-import { DollarIcon, Refresh } from '@/components/icons/other-icons'
+import { DuotoneDownloadIcon, DuotoneWalletIcon } from '@/components/icons/duotone'
 import { Account } from '@wallet-ui/react-native-kit'
 import { Card } from 'heroui-native/card'
 import { Pressable, Text, View } from 'react-native'
@@ -13,7 +13,7 @@ export const LAMPORTS_PER_SOL = 1_000_000_000n
 
 export function WalletFeatureBalance({ account }: { account: Account }) {
   const balance = useGetBalance(account.address)
-  const tintColor = useCSSVariable('--accent') as string
+  const foregroundColor = useCSSVariable('--foreground') as string
   const value = balance.data?.value
   // A failed refetch keeps the last value, so say so rather than passing it off as current.
   const isStale = value !== undefined && balance.isError
@@ -23,14 +23,14 @@ export function WalletFeatureBalance({ account }: { account: Account }) {
       <Card.Body className="gap-3">
         <View className="gap-1">
           <View className="flex-row items-center gap-2">
-            <DollarIcon color={tintColor} size={22} />
+            <DuotoneWalletIcon color={foregroundColor} size={22} />
             <Card.Title className="flex-1 text-xl font-bold">Balance</Card.Title>
             <Pressable
               accessibilityLabel="Refresh balance"
               disabled={balance.isFetching}
               onPress={() => void balance.refetch()}
             >
-              <Refresh color={tintColor} size={20} />
+              <DuotoneDownloadIcon color={foregroundColor} size={20} />
             </Pressable>
           </View>
         </View>
