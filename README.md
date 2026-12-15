@@ -10,10 +10,11 @@ _Built for the **Solana Mobile × CoinGecko API Long Tail Hackathon** (Solana Mo
 
 <table>
   <tr>
+    <td width="50%" align="center">
       <a href="https://github.com/abheeee03/wally/releases/tag/dev"><strong>Download APK →</strong></a>
     </td>
     <td width="50%" align="center">
-      <a href="https://youtu.be/JGKJhcVj3qM"><strong>Watch Demo (Add Link) →</strong></a>
+      <a href="https://youtu.be/JGKJhcVj3qM"><strong>Watch Demo →</strong></a>
     </td>
   </tr>
 </table>
@@ -31,6 +32,54 @@ _Built for the **Solana Mobile × CoinGecko API Long Tail Hackathon** (Solana Mo
 - **Background Risk Guard:** Monitors wallet changes on-device and sends deep-linked risk, rent, and bag-intel alerts.
 - **4×2 Android Home Widget:** Live health score, portfolio balance, PnL, pool safety, and Fear & Greed with privacy mode.
 - **Skins & Seeker-Exclusive Arc:** 6 companion skins, including _Arc_ unlocked via Seeker Genesis Token verification.
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="33%" align="center">
+      <!-- Replace with Screenshot 1 -->
+      <img src="" alt="Screenshot 1" width="220" /><br />
+      <sub><strong>1. Home &amp; 3D Companion</strong></sub>
+    </td>
+    <td width="33%" align="center">
+      <!-- Replace with Screenshot 2 -->
+      <img src="" alt="Screenshot 2" width="220" /><br />
+      <sub><strong>2. Portfolio &amp; Health</strong></sub>
+    </td>
+    <td width="33%" align="center">
+      <!-- Replace with Screenshot 3 -->
+      <img src="" alt="Screenshot 3" width="220" /><br />
+      <sub><strong>3. Token Security Audit</strong></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="33%" align="center">
+      <!-- Replace with Screenshot 4 -->
+      <img src="" alt="Screenshot 4" width="220" /><br />
+      <sub><strong>4. My Trades Coach</strong></sub>
+    </td>
+    <td width="33%" align="center">
+      <!-- Replace with Screenshot 5 -->
+      <img src="" alt="Screenshot 5" width="220" /><br />
+      <sub><strong>5. Brief Me &amp; Insights</strong></sub>
+    </td>
+    <td width="33%" align="center">
+      <!-- Replace with Screenshot 6 -->
+      <img src="" alt="Screenshot 6" width="220" /><br />
+      <sub><strong>6. SOL Rent Recovery</strong></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="33%" align="center">
+      <!-- Replace with Screenshot 7 -->
+      <img src="" alt="Screenshot 7" width="220" /><br />
+      <sub><strong>7. 4×2 Android Widget</strong></sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
