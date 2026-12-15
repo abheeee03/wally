@@ -923,11 +923,9 @@ function Wally3DCanvas({
               left: 0,
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 8,
             }}
           >
             <Spinner color={tintColor} size="lg" />
-            <Text className="font-normal text-xs text-muted">Waking Wally 3D...</Text>
           </View>
         ) : null}
 
