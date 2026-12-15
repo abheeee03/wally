@@ -12,13 +12,7 @@ import type {
 export type TradeSfx = 'tap' | 'chirp' | 'celebrate' | 'alert'
 
 export type TradeVerdict =
-  | 'sniper_entry'
-  | 'underwater'
-  | 'thin_ape'
-  | 'steady_entry'
-  | 'dodged_rug'
-  | 'paper_hands'
-  | 'clean_take'
+  'sniper_entry' | 'underwater' | 'thin_ape' | 'steady_entry' | 'dodged_rug' | 'paper_hands' | 'clean_take'
 
 export type PositionTag = 'Sniper' | 'Protect Gains' | 'Thin Trap' | 'Heavy Bag' | 'Steady'
 
@@ -119,8 +113,7 @@ export function evaluateTradeOutcome(trade: NormalizedWalletTrade): TradeOutcome
   const primaryLeg = pickPrimaryTradeLeg(trade)
   const exec = primaryLeg.executionPriceUsd
   const spot = primaryLeg.currentPriceUsd
-  const sinceTradePct =
-    exec !== null && exec > 0 && spot !== null && spot > 0 ? ((spot - exec) / exec) * 100 : null
+  const sinceTradePct = exec !== null && exec > 0 && spot !== null && spot > 0 ? ((spot - exec) / exec) * 100 : null
 
   const sym = primaryLeg.symbol || 'TOKEN'
   const reserve = primaryLeg.reserveUsd
@@ -502,11 +495,11 @@ export function buildTradeDnaReport(
   const bestPlay =
     scored.length > 0
       ? [...scored].sort((a, b) => computePlayScore(b.trade, b.outcome) - computePlayScore(a.trade, a.outcome))[0]!
-      : evaluated[0] ?? null
+      : (evaluated[0] ?? null)
   const worstPlay =
     scored.length > 0
       ? [...scored].sort((a, b) => computePlayScore(a.trade, a.outcome) - computePlayScore(b.trade, b.outcome))[0]!
-      : evaluated[0] ?? null
+      : (evaluated[0] ?? null)
 
   const tiltClusters = detectTiltClusters(trades)
 

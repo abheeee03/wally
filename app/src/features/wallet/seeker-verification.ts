@@ -138,7 +138,8 @@ function decodeBase64Bytes(value: string): Uint8Array | null {
     return null
   }
   const standard = trimmed.replace(/-/g, '+').replace(/_/g, '/')
-  const padded = standard.length % 4 === 0 ? standard : standard.padEnd(standard.length + (4 - (standard.length % 4)), '=')
+  const padded =
+    standard.length % 4 === 0 ? standard : standard.padEnd(standard.length + (4 - (standard.length % 4)), '=')
   try {
     return new Uint8Array(base64Encoder.encode(padded))
   } catch {

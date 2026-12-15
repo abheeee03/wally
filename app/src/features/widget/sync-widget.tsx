@@ -55,6 +55,12 @@ export async function updateWallyWidgetPrefs(partial: Partial<WidgetPrefs>): Pro
   return nextPrefs
 }
 
+export async function refreshWallyWidget(): Promise<void> {
+  const { data, prefs } = await getWidgetState()
+  bumpWidgetRevision()
+  await pushWidgetUpdate(data, prefs)
+}
+
 export async function resetWallyWidget(): Promise<WidgetData> {
   const reset = await clearWidgetData()
   bumpWidgetRevision()

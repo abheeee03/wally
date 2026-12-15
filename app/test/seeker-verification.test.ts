@@ -38,7 +38,10 @@ import {
 const SEEKER_WALLET = 'SeekerWallet1111111111111111111111111111111'
 const NORMAL_WALLET = 'NormalWallet1111111111111111111111111111111'
 
-function createFakeSignIn(address: string, overrides?: Partial<SignInOutput>): (p: SignInPayload) => Promise<SignInOutput> {
+function createFakeSignIn(
+  address: string,
+  overrides?: Partial<SignInOutput>,
+): (p: SignInPayload) => Promise<SignInOutput> {
   return vi.fn(async (payload) => {
     expect(payload.address).toBe(address)
     expect(payload.chainId).toBe('solana:mainnet')

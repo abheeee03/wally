@@ -28,6 +28,9 @@ export interface WidgetData {
   fearGreedValue: number | null
   fearGreedLabel: string
   shortMessage?: string
+  healthScore?: number
+  streakDays?: number
+  lastCheckInDateKey?: string | null
   updatedAt: string
 }
 

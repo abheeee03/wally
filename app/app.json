@@ -6,11 +6,10 @@
         "backgroundImage": "./assets/icon/adaptive-background.png",
         "foregroundImage": "./assets/icon/adaptive-icon.png"
       },
-      "blockedPermissions": [
-        "android.permission.SYSTEM_ALERT_WINDOW"
-      ],
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "package": "com.abheeee03.wally",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 1
     },
     "experiments": {
       "reactCompiler": true,
@@ -21,6 +20,7 @@
       "icon": "./assets/expo.icon"
     },
     "name": "Wally",
+    "version": "1.0.0",
     "orientation": "portrait",
     "plugins": [
       [
@@ -53,10 +53,7 @@
           "color": "#2563EB",
           "defaultChannel": "caretaker-risk",
           "enableBackgroundRemoteNotifications": false,
-          "sounds": [
-            "./assets/sounds/alert.wav",
-            "./assets/sounds/chirp.wav"
-          ]
+          "sounds": ["./assets/sounds/alert.wav", "./assets/sounds/chirp.wav"]
         }
       ],
       [
@@ -67,8 +64,9 @@
               "name": "WallyWidget",
               "label": "Wally Caretaker",
               "description": "Live Solana portfolio, pool safety, trapped rent, and market pulse from Wally",
-              "minWidth": "250dp",
-              "minHeight": "110dp",
+              "previewImage": "./assets/widget/widget-preview.png",
+              "minWidth": "220dp",
+              "minHeight": "100dp",
               "targetCellWidth": 4,
               "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
@@ -77,6 +75,8 @@
           ]
         }
       ],
+      "./plugins/with-wally-widget-fixes",
+      "./plugins/with-wally-release-build",
       "expo-background-task"
     ],
     "scheme": "wally",

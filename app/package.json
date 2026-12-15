@@ -16,8 +16,8 @@
     "test": "vitest run",
     "web": "expo start --web"
   },
-  "displayName": "Wally example",
-  "description": "A Solana mobile app template with Expo, React Native, Solana Kit, Mobile Wallet Adapter actions, and Uniwind.",
+  "displayName": "Wally",
+  "description": "Solana Mobile caretaker companion with live CoinGecko market & pool intelligence, home-screen widget, and MWA rent reclaim.",
   "usecase": "Mobile",
   "keywords": [
     "expo",
@@ -30,7 +30,7 @@
     "wallet-ui"
   ],
   "main": "index.ts",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "dependencies": {
     "@expo-google-fonts/manrope": "^0.4.3",
     "@expo/metro-runtime": "~58.0.15",

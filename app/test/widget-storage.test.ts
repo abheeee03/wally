@@ -18,7 +18,7 @@ vi.mock('react-native-android-widget', () => ({
   TextWidget: Object.assign(() => null, { __name__: 'TextWidget' }),
 }))
 
-import { resolveWidgetPose, resolveWidgetShortMessage } from '@/features/widget/widget-poses'
+import { resolveWidgetHealthScore, resolveWidgetPose, resolveWidgetShortMessage } from '@/features/widget/widget-poses'
 import {
   clearWidgetData,
   DEFAULT_WIDGET_DATA,
@@ -135,5 +135,11 @@ describe('widget-storage', () => {
         prefs: DEFAULT_WIDGET_PREFS,
       }),
     )
+  })
+
+  it('computes widget health score from live wallet vitals', () => {
+    expect(resolveWidgetHealthScore({ connected: false, poolSafe: true, mood: 'sleeping' })).toBe(28)
+    expect(resolveWidgetHealthScore({ connected: true, healthScore: 91, poolSafe: true, mood: 'happy' })).toBe(91)
+    expect(resolveWidgetHealthScore({ connected: true, poolSafe: false, mood: 'worried' })).toBe(48)
   })
 })

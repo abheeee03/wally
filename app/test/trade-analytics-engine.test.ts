@@ -11,11 +11,13 @@ import type { NormalizedWalletTrade, WalletHolding, WalletSummaryResponse } from
 const SOL_MINT = 'So11111111111111111111111111111111111111112'
 const TOKEN_A = 'TokenAMint1111111111111111111111111111111111'
 
-function makeTrade(overrides: Partial<NormalizedWalletTrade> & {
-  execPrice?: number | null
-  spotPrice?: number | null
-  reserveUsd?: number | null
-} = {}): NormalizedWalletTrade {
+function makeTrade(
+  overrides: Partial<NormalizedWalletTrade> & {
+    execPrice?: number | null
+    spotPrice?: number | null
+    reserveUsd?: number | null
+  } = {},
+): NormalizedWalletTrade {
   const { execPrice = 1, spotPrice = 1, reserveUsd = 120_000, ...rest } = overrides
   return {
     id: 't1',
@@ -194,9 +196,30 @@ describe('trade-analytics-engine', () => {
 
   it('buildTradeDnaReport computes dexBreakdown, winRatePct, bestPlay, worstPlay, and archetype', () => {
     const trades = [
-      makeTrade({ id: 't1', dex: 'Raydium', volumeUsd: 300, execPrice: 1, spotPrice: 1.5, timestamp: '2026-12-15T09:00:00Z' }),
-      makeTrade({ id: 't2', dex: 'Raydium', volumeUsd: 100, execPrice: 1, spotPrice: 0.6, timestamp: '2026-12-15T10:00:00Z' }),
-      makeTrade({ id: 't3', dex: 'Meteora', volumeUsd: 200, execPrice: 1, spotPrice: 1.25, timestamp: '2026-12-15T11:00:00Z' }),
+      makeTrade({
+        id: 't1',
+        dex: 'Raydium',
+        volumeUsd: 300,
+        execPrice: 1,
+        spotPrice: 1.5,
+        timestamp: '2026-12-15T09:00:00Z',
+      }),
+      makeTrade({
+        id: 't2',
+        dex: 'Raydium',
+        volumeUsd: 100,
+        execPrice: 1,
+        spotPrice: 0.6,
+        timestamp: '2026-12-15T10:00:00Z',
+      }),
+      makeTrade({
+        id: 't3',
+        dex: 'Meteora',
+        volumeUsd: 200,
+        execPrice: 1,
+        spotPrice: 1.25,
+        timestamp: '2026-12-15T11:00:00Z',
+      }),
     ]
     const summary: WalletSummaryResponse = {
       address: SOL_MINT,

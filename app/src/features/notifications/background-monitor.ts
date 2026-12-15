@@ -215,6 +215,9 @@ export async function runGuardScan(options?: {
     fearGreedValue: fg ? fg.value : null,
     fearGreedLabel: fg ? fg.label : 'F&G',
     shortMessage: moodResult.headline,
+    healthScore: evaluation.score,
+    streakDays: Math.max(1, prevState.streakDays),
+    lastCheckInDateKey: prevState.lastOpenedDateKey,
     updatedAt: new Date().toISOString(),
   })
 

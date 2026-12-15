@@ -324,13 +324,7 @@ const CLOSERS = {
     'who let you buy this.',
     'pray for the exit liquidity.',
   ],
-  hype: [
-    'damn!',
-    'actually clean.',
-    'respect.',
-    'built different fr.',
-    "keep doing whatever you're doing.",
-  ],
+  hype: ['damn!', 'actually clean.', 'respect.', 'built different fr.', "keep doing whatever you're doing."],
 } as const
 
 // --- Local Dialogue Memory ---
@@ -604,7 +598,7 @@ const PROACTIVE_RULES: DialogueRule[] = [
   },
   {
     id: 'health_under_35',
-    priority: 89,
+    priority: 85,
     when: (ctx) => ctx.healthScore < 35,
     build: (ctx, pickOpener) => ({
       ruleId: 'health_under_35',
@@ -735,9 +729,7 @@ const PROACTIVE_RULES: DialogueRule[] = [
     when: (ctx) => typeof ctx.hoursSinceLastOpen === 'number' && ctx.hoursSinceLastOpen >= 48,
     build: () => ({
       ruleId: 'diff_long_absence',
-      lines: splitBeats(
-        `Look who finally remembered they have a wallet. || Missed you bro, let's check the damage.`,
-      ),
+      lines: splitBeats(`Look who finally remembered they have a wallet. || Missed you bro, let's check the damage.`),
       expression: 'chill',
       sfx: 'chirp',
       suggestedAction: 'brief_me',
@@ -762,9 +754,7 @@ const PROACTIVE_RULES: DialogueRule[] = [
     when: (ctx) => ctx.isDemoMode,
     build: () => ({
       ruleId: 'demo_wallet_mode',
-      lines: splitBeats(
-        `Just previewing the trench wallet rn. || Connect yours when you're ready for the real roast.`,
-      ),
+      lines: splitBeats(`Just previewing the trench wallet rn. || Connect yours when you're ready for the real roast.`),
       expression: 'chill',
       sfx: 'tap',
     }),
@@ -1080,10 +1070,7 @@ const REACTION_BANK: Record<
     sfx: 'tap',
   },
   tap_spam: {
-    templates: [
-      "BRO CHILL you're gonna crack my screen!!",
-      "Okay okay I'm awake! What do you want?",
-    ],
+    templates: ["BRO CHILL you're gonna crack my screen!!", "Okay okay I'm awake! What do you want?"],
     expression: 'shocked',
     sfx: 'alert',
   },

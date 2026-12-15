@@ -38,7 +38,7 @@ import {
   useWallyAudio,
 } from '@/features/caretaker/lib/feedback'
 import { buildDialogueChipReply, resolveCaretakerMood } from '@/features/caretaker/mood-mapper'
-import { updateAlertState } from '@/features/notifications/alert-state'
+import { getAlertState, updateAlertState } from '@/features/notifications/alert-state'
 import { buildOpenedSnapshot } from '@/features/notifications/diff-engine'
 import { syncDailyCheckInSchedule } from '@/features/notifications/notification-service'
 import { maybePromptGuardAfterWin } from '@/features/notifications/use-notification-lifecycle'
@@ -268,9 +268,15 @@ export function CompanionDashboard({
   const [stateCycleTick, setStateCycleTick] = useState(0)
   const [headlineShownForKey, setHeadlineShownForKey] = useState<string | null>(null)
   const [dialogueMemory, setDialogueMemory] = useState<WallyDialogueMemory | null>(null)
-  const [reactionMessage, setReactionMessage] = useState<{ msg: WallyMessage; nonce: number } | null>(null)
-  const [poolCycleIndex, setPoolCycleIndex] = useState<number | null>(null)
-  const [secondBeatVisible, setSecondBeatVisible] = useState(false)
+  const [dialogueNowMs, setDialogueNowMs] = useState(() => Date.now())
+  const [reactionMessageState, setReactionMessageState] = useState<{
+    address: string | null
+    msg: WallyMessage
+    nonce: number
+  } | null>(null)
+  const [poolCycleState, setPoolCycleState] = useState<{ address: string | null; index: number } | null>(null)
+  const [revealedBeatKey, setRevealedBeatKey] = useState<string | null>(null)
+  const reactionNonceRef = useRef(0)
   const briefNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const beatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const tapTimestampsRef = useRef<number[]>([])
@@ -309,13 +315,11 @@ export function CompanionDashboard({
 
   const connectedAddress = account ? String(account.address) : null
   const readAddress = connectedAddress ?? (isDemoEnabled ? DEMO_TRENCH_WALLET_ADDRESS : null)
+  const reactionMessage = reactionMessageState?.address === readAddress ? reactionMessageState : null
+  const poolCycleIndex = poolCycleState?.address === readAddress ? poolCycleState.index : null
 
   const { data: skrDomain } = useGetPrimarySkrDomain((account?.address ?? DEMO_TRENCH_WALLET_ADDRESS) as never)
-  const displayName = account
-    ? (skrDomain ?? ellipsify(account.address))
-    : isDemoEnabled
-      ? 'Trencher'
-      : 'fren'
+  const displayName = account ? (skrDomain ?? ellipsify(account.address)) : isDemoEnabled ? 'Trencher' : 'fren'
 
   const walletSummaryQuery = useWalletSummary(readAddress)
   const walletTradesQuery = useWalletTrades(readAddress, { perPage: 20 })
@@ -446,50 +450,6 @@ export function CompanionDashboard({
     }
   }
 
-  function triggerPetQuipReaction() {
-    const now = Date.now()
-    const recent = [...tapTimestampsRef.current.filter((t) => now - t <= 2000), now]
-    tapTimestampsRef.current = recent
-
-    const nextCount = (tapState?.count ?? 0) + 1
-    setActiveChip(null)
-    setTapState({
-      count: nextCount,
-      trigger: { name: pickCompanionTapReaction(nextCount), nonce: nextCount },
-    })
-    setPreferTapTrigger(true)
-
-    if (recent.length >= 4) {
-      const spamMsg = getWallyReactionMessage('tap_spam')
-      setReactionMessage({ msg: spamMsg, nonce: nextCount })
-      triggerMoodHaptic('alert')
-      playSfx(spamMsg.sfx)
-      return
-    }
-
-    if (messagePool.length > 0 && poolCycleIndex !== null) {
-      const nextIdx = (poolCycleIndex + 1) % messagePool.length
-      setPoolCycleIndex(nextIdx)
-      setReactionMessage(null)
-      triggerTapHaptic()
-      playSfx(messagePool[nextIdx]?.sfx ?? 'tap')
-      return
-    }
-
-    if (messagePool.length > 1) {
-      setPoolCycleIndex(1)
-      setReactionMessage(null)
-      triggerTapHaptic()
-      playSfx(messagePool[1]?.sfx ?? 'tap')
-      return
-    }
-
-    const tapMsg = getWallyReactionMessage('tap')
-    setReactionMessage({ msg: tapMsg, nonce: nextCount })
-    triggerTapHaptic()
-    playSfx(tapMsg.sfx)
-  }
-
   function handleTapWally() {
     const now = Date.now()
     const recent = [...tapTimestampsRef.current.filter((t) => now - t <= 2000), now]
@@ -504,7 +464,7 @@ export function CompanionDashboard({
         trigger: { name: 'Wally_Shake_Mad', nonce: nextCount },
       })
       setPreferTapTrigger(true)
-      setReactionMessage({ msg: spamMsg, nonce: nextCount })
+      setReactionMessageState({ address: readAddress, msg: spamMsg, nonce: nextCount })
       triggerMoodHaptic('alert')
       playSfx(spamMsg.sfx)
       return
@@ -566,6 +526,7 @@ export function CompanionDashboard({
   function handleRefreshAll() {
     setPreferTapTrigger(false)
     setLatestBriefReadout(null)
+    setDialogueNowMs(Date.now())
     setRefreshEpoch((e) => e + 1)
     triggerChipHaptic()
     void marketPulseQuery.refetch()
@@ -623,12 +584,14 @@ export function CompanionDashboard({
       })
       triggerCelebration()
       playCelebrateSound()
-      setReactionMessage({
+      reactionNonceRef.current += 1
+      setReactionMessageState({
+        address: readAddress,
         msg: getWallyReactionMessage('sweep_done', {
           reclaimableSol,
           reclaimableCount: emptyAccounts.length,
         }),
-        nonce: Date.now(),
+        nonce: reactionNonceRef.current,
       })
       setDetailSheetMode(null)
       await Promise.all([
@@ -738,24 +701,37 @@ export function CompanionDashboard({
   useEffect(() => {
     if (!isInitialDataReady || !readAddress) return
 
+    let active = true
     const poolSafe = poolSafetyPct === null ? true : poolSafetyPct >= 80
     const poolSafetyText = poolSafetyPct !== null ? `${poolSafetyPct}% ${poolSafe ? 'Safe' : 'Risk'}` : '100% Safe'
 
-    void syncWallyWidgetData({
-      connected: true,
-      mood: moodResult.mood,
-      displayName,
-      portfolioUsd: walletSummaryQuery.data ? formatCompactUsd(totalUsd) : '—',
-      pnlText: walletSummaryQuery.data ? formatSignedUsd(unrealizedPnl) : '+$0.00',
-      pnlPositive: unrealizedPnl >= 0,
-      trappedRentSol: connectedAddress && rentScanQuery.data ? reclaimableSol.toFixed(3) : '—',
-      poolSafetyText,
-      poolSafe,
-      fearGreedValue: fearAndGreed ? fearAndGreed.value : null,
-      fearGreedLabel: fearAndGreed ? shortenSentimentLabel(fearAndGreed.label) : 'F&G',
-      shortMessage: moodResult.headline,
-      updatedAt: new Date().toISOString(),
-    })
+    void getAlertState()
+      .then((alertState) => {
+        if (!active) return
+        return syncWallyWidgetData({
+          connected: true,
+          mood: moodResult.mood,
+          displayName,
+          portfolioUsd: walletSummaryQuery.data ? formatCompactUsd(totalUsd) : '—',
+          pnlText: walletSummaryQuery.data ? formatSignedUsd(unrealizedPnl) : '+$0.00',
+          pnlPositive: unrealizedPnl >= 0,
+          trappedRentSol: connectedAddress && rentScanQuery.data ? reclaimableSol.toFixed(3) : '—',
+          poolSafetyText,
+          poolSafe,
+          fearGreedValue: fearAndGreed ? fearAndGreed.value : null,
+          fearGreedLabel: fearAndGreed ? shortenSentimentLabel(fearAndGreed.label) : 'F&G',
+          shortMessage: moodResult.headline,
+          healthScore: evaluation.score,
+          streakDays: Math.max(1, alertState.streakDays),
+          lastCheckInDateKey: alertState.lastOpenedDateKey,
+          updatedAt: new Date().toISOString(),
+        })
+      })
+      .catch(() => {})
+
+    return () => {
+      active = false
+    }
   }, [
     isInitialDataReady,
     readAddress,
@@ -770,14 +746,16 @@ export function CompanionDashboard({
     reclaimableSol,
     poolSafetyPct,
     fearAndGreed,
+    evaluation.score,
   ])
 
   // Load and record dialogue memory on open / wallet switch
   useEffect(() => {
-    setReactionMessage(null)
-    setPoolCycleIndex(null)
     void loadDialogueMemory()
-      .then((mem) => setDialogueMemory(mem))
+      .then((mem) => {
+        setDialogueMemory(mem)
+        setDialogueNowMs(Date.now())
+      })
       .catch(() => {})
   }, [readAddress])
 
@@ -788,26 +766,31 @@ export function CompanionDashboard({
       healthScore: evaluation.score,
       topSymbol: topHolding?.symbol,
     })
-      .then((mem) => setDialogueMemory(mem))
+      .then((mem) => {
+        setDialogueMemory(mem)
+        setDialogueNowMs(Date.now())
+      })
       .catch(() => {})
   }, [isInitialDataReady, readAddress, evaluation.score, walletSummaryQuery.data?.holdings])
 
-  // Trigger sensory reaction dialogue + sfx when gyro detects shake or tilt
-  useEffect(() => {
-    if (prevMotionReactionRef.current === motionReaction) return
-    prevMotionReactionRef.current = motionReaction
-    if (motionReaction === 'Wally_Shake_Mad') {
+  function handleMotionReaction(nextReaction: WallyMotionReaction) {
+    setMotionReaction(nextReaction)
+    if (prevMotionReactionRef.current === nextReaction) return
+    prevMotionReactionRef.current = nextReaction
+    if (nextReaction === 'Wally_Shake_Mad') {
       const msg = getWallyReactionMessage('shake')
-      setReactionMessage({ msg, nonce: Date.now() })
+      reactionNonceRef.current += 1
+      setReactionMessageState({ address: readAddress, msg, nonce: reactionNonceRef.current })
       triggerMoodHaptic('alert')
       playSfx(msg.sfx)
-    } else if (motionReaction === 'Wally_Tilt_Left' || motionReaction === 'Wally_Tilt_Right') {
+    } else if (nextReaction === 'Wally_Tilt_Left' || nextReaction === 'Wally_Tilt_Right') {
       const msg = getWallyReactionMessage('tilt')
-      setReactionMessage({ msg, nonce: Date.now() })
+      reactionNonceRef.current += 1
+      setReactionMessageState({ address: readAddress, msg, nonce: reactionNonceRef.current })
       triggerTapHaptic()
       playSfx(msg.sfx)
     }
-  }, [motionReaction])
+  }
 
   // Refresh local alert snapshot whenever user inspects live data so Wally never nags about viewed state
   useEffect(() => {
@@ -830,8 +813,7 @@ export function CompanionDashboard({
   const dialogueContext = useMemo<WallyDialogueContext>(() => {
     const holdings = walletSummaryQuery.data?.holdings ?? []
     const worstThin = evaluation.thinLiquidityHoldings[0]
-    const worstDrawdownPct =
-      totalUsd > 0 && unrealizedPnl < 0 ? (unrealizedPnl / totalUsd) * 100 : undefined
+    const worstDrawdownPct = totalUsd > 0 && unrealizedPnl < 0 ? (unrealizedPnl / totalUsd) * 100 : undefined
     const concentrated = evaluation.concentratedHoldings[0]
     const topHolding = [...holdings].sort((a, b) => b.valueUsd - a.valueUsd)[0]
     const topMover = [...holdings]
@@ -841,12 +823,10 @@ export function CompanionDashboard({
     const topPool = [...trendingPools].sort((a, b) => Math.abs(b.priceChange24h) - Math.abs(a.priceChange24h))[0]
     const hotTrendingCount = trendingPools.filter((p) => p.priceChange24h >= 25).length
     const hoursSinceLastOpen = dialogueMemory?.lastOpenedAt
-      ? (Date.now() - dialogueMemory.lastOpenedAt) / (1000 * 60 * 60)
+      ? (dialogueNowMs - dialogueMemory.lastOpenedAt) / (1000 * 60 * 60)
       : undefined
     const newTopSymbol =
-      topHolding &&
-      dialogueMemory?.lastTopSymbol &&
-      topHolding.symbol !== dialogueMemory.lastTopSymbol
+      topHolding && dialogueMemory?.lastTopSymbol && topHolding.symbol !== dialogueMemory.lastTopSymbol
         ? topHolding.symbol
         : undefined
 
@@ -877,7 +857,7 @@ export function CompanionDashboard({
       reclaimableCount: emptyCount,
       fearGreed: fearAndGreed?.value ?? 50,
       checkedInToday,
-      hourOfDay: new Date().getHours(),
+      hourOfDay: new Date(dialogueNowMs).getHours(),
       hoursSinceLastOpen,
       opensLast10Min: Math.max(1, dialogueMemory?.recentOpenTimestamps.length ?? 1),
       newTopSymbol,
@@ -886,15 +866,16 @@ export function CompanionDashboard({
       isDemoMode: !account && isDemoEnabled,
     }
   }, [
-    walletSummaryQuery.data?.holdings,
+    walletSummaryQuery.data,
     evaluation,
     totalUsd,
     unrealizedPnl,
-    marketPulseQuery.data?.trendingPools,
+    marketPulseQuery.data,
     dialogueMemory,
+    dialogueNowMs,
     reclaimableSol,
     emptyCount,
-    fearAndGreed?.value,
+    fearAndGreed,
     checkedInToday,
     skrDomain,
     account,
@@ -913,6 +894,49 @@ export function CompanionDashboard({
     if (!isInitialDataReady) return []
     return getWallyMessagePool(dialogueContext, 6)
   }, [isInitialDataReady, dialogueContext])
+
+  function triggerPetQuipReaction(now: number) {
+    const recent = [...tapTimestampsRef.current.filter((t) => now - t <= 2000), now]
+    tapTimestampsRef.current = recent
+
+    const nextCount = (tapState?.count ?? 0) + 1
+    setActiveChip(null)
+    setTapState({
+      count: nextCount,
+      trigger: { name: pickCompanionTapReaction(nextCount), nonce: nextCount },
+    })
+    setPreferTapTrigger(true)
+
+    if (recent.length >= 4) {
+      const spamMsg = getWallyReactionMessage('tap_spam')
+      setReactionMessageState({ address: readAddress, msg: spamMsg, nonce: nextCount })
+      triggerMoodHaptic('alert')
+      playSfx(spamMsg.sfx)
+      return
+    }
+
+    if (messagePool.length > 0 && poolCycleIndex !== null) {
+      const nextIdx = (poolCycleIndex + 1) % messagePool.length
+      setPoolCycleState({ address: readAddress, index: nextIdx })
+      setReactionMessageState(null)
+      triggerTapHaptic()
+      playSfx(messagePool[nextIdx]?.sfx ?? 'tap')
+      return
+    }
+
+    if (messagePool.length > 1) {
+      setPoolCycleState({ address: readAddress, index: 1 })
+      setReactionMessageState(null)
+      triggerTapHaptic()
+      playSfx(messagePool[1]?.sfx ?? 'tap')
+      return
+    }
+
+    const tapMsg = getWallyReactionMessage('tap')
+    setReactionMessageState({ address: readAddress, msg: tapMsg, nonce: nextCount })
+    triggerTapHaptic()
+    playSfx(tapMsg.sfx)
+  }
 
   const wallyGreeting = useMemo(() => {
     if (account) {
@@ -946,9 +970,8 @@ export function CompanionDashboard({
     suggestedAction?: WallyMessage['suggestedAction']
   } => {
     if (motionReaction === 'Wally_Shake_Mad') {
-      const msg = reactionMessage?.msg.ruleId === 'reaction_shake'
-        ? reactionMessage.msg
-        : getWallyReactionMessage('shake')
+      const msg =
+        reactionMessage?.msg.ruleId === 'reaction_shake' ? reactionMessage.msg : getWallyReactionMessage('shake')
       return {
         lines: msg.lines,
         tagLabel: 'Shaking',
@@ -959,9 +982,8 @@ export function CompanionDashboard({
     }
 
     if (motionReaction === 'Wally_Tilt_Left' || motionReaction === 'Wally_Tilt_Right') {
-      const msg = reactionMessage?.msg.ruleId === 'reaction_tilt'
-        ? reactionMessage.msg
-        : getWallyReactionMessage('tilt')
+      const msg =
+        reactionMessage?.msg.ruleId === 'reaction_tilt' ? reactionMessage.msg : getWallyReactionMessage('tilt')
       return {
         lines: msg.lines,
         tagLabel: motionReaction === 'Wally_Tilt_Right' ? 'Tilted Right' : 'Tilted Left',
@@ -1120,21 +1142,22 @@ export function CompanionDashboard({
     readAddress,
     refreshEpoch,
     proactiveMessage,
+    briefSignal.hasRisk,
   ])
 
   const hasSecondBeat = wallyDialogueLine.lines.length > 1
+  const secondBeatVisible = hasSecondBeat && revealedBeatKey === wallyDialogueLine.triggerKey
   useEffect(() => {
     if (beatTimerRef.current) {
       clearTimeout(beatTimerRef.current)
       beatTimerRef.current = null
     }
     if (!hasSecondBeat) {
-      setSecondBeatVisible(false)
       return
     }
-    setSecondBeatVisible(false)
+    const targetKey = wallyDialogueLine.triggerKey
     beatTimerRef.current = setTimeout(() => {
-      setSecondBeatVisible(true)
+      setRevealedBeatKey(targetKey)
       beatTimerRef.current = null
     }, 500)
     return () => {
@@ -1269,11 +1292,11 @@ export function CompanionDashboard({
             setActiveChip(null)
             setChipTrigger(null)
             setPreferTapTrigger(false)
-            setReactionMessage(null)
-            setPoolCycleIndex(null)
+            setReactionMessageState(null)
+            setPoolCycleState(null)
           }}
           onPressAction={handlePressBubbleAction}
-          onPressBubble={triggerPetQuipReaction}
+          onPressBubble={() => triggerPetQuipReaction(Date.now())}
           subtext={secondBeatVisible ? (wallyDialogueLine.lines[1] ?? null) : null}
           tagLabel={wallyDialogueLine.tagLabel}
           triggerKey={wallyDialogueLine.triggerKey}
@@ -1286,7 +1309,7 @@ export function CompanionDashboard({
             cameraZ={3.9}
             height={325}
             mood={skyMood}
-            onMotionReaction={setMotionReaction}
+            onMotionReaction={handleMotionReaction}
             oneShotTrigger={activeOneShotTrigger}
             onPressWally={handleTapWally}
             questionFace={showQuickActions && !isBriefScanning}

@@ -11,8 +11,14 @@ import { Platform, Pressable, Text, useWindowDimensions, View } from 'react-nati
 import { requestPinWidget, WidgetPreview } from 'react-native-android-widget'
 import { useCSSVariable } from 'uniwind'
 
+import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
 import { DuotoneAddIcon, DuotonePhoneIcon } from '@/components/icons/duotone'
-import { $widgetRevision, updateWallyWidgetPrefs, WALLY_WIDGET_NAME } from '@/features/widget/sync-widget'
+import {
+  $widgetRevision,
+  refreshWallyWidget,
+  updateWallyWidgetPrefs,
+  WALLY_WIDGET_NAME,
+} from '@/features/widget/sync-widget'
 import {
   DEFAULT_WIDGET_DATA,
   DEFAULT_WIDGET_PREFS,
@@ -70,7 +76,7 @@ export function WidgetSettingsCard({ refreshKey }: { refreshKey?: string }) {
   )
 
   const previewWidth = Math.max(250, Math.min(340, Math.floor(screenWidth - 32)))
-  const previewHeight = 160
+  const previewHeight = 168
 
   const renderPreviewWidget = useCallback(
     () => <WallyWidget data={widgetData} prefs={widgetPrefs} />,
@@ -98,6 +104,12 @@ export function WidgetSettingsCard({ refreshKey }: { refreshKey?: string }) {
     setIsPinning(true)
     try {
       const accepted = await requestPinWidget({ widgetName: WALLY_WIDGET_NAME })
+      if (accepted) {
+        void refreshWallyWidget()
+        setTimeout(() => {
+          void refreshWallyWidget()
+        }, 650)
+      }
       toast.show({
         description: accepted
           ? 'Confirm the launcher prompt to place WallyWidget on your home screen.'
@@ -189,6 +201,8 @@ export function WidgetSettingsCard({ refreshKey }: { refreshKey?: string }) {
           <Button.Label>{isPinning ? 'Requesting Pin...' : 'Pin Widget to Home Screen'}</Button.Label>
         </View>
       </Button>
+
+      <CoinGeckoAttribution size="sm" />
     </View>
   )
 }

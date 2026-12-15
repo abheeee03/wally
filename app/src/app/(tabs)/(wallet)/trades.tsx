@@ -12,15 +12,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 import { useCSSVariable, useUniwind } from 'uniwind'
 
-import { AnimatedNumber, AnimatedPercent, AnimatedUsd } from '@/components/animated-number'
+import { AnimatedPercent, AnimatedUsd } from '@/components/animated-number'
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
 import { DuotoneDownloadIcon, DuotoneNextIcon, DuotoneRemoveIcon } from '@/components/icons/duotone'
 import { useWalletSummary, useWalletTrades } from '@/features/caretaker/data-access/use-wally-data'
-import {
-  $demoWalletEnabled,
-  DEMO_TRENCH_WALLET_ADDRESS,
-  setDemoWalletEnabled,
-} from '@/features/caretaker/demo-wallet'
+import { $demoWalletEnabled, DEMO_TRENCH_WALLET_ADDRESS, setDemoWalletEnabled } from '@/features/caretaker/demo-wallet'
 import { classifyHoldingTier } from '@/features/caretaker/health-engine'
 import {
   triggerChipHaptic,
@@ -204,7 +200,7 @@ export default function MyTradesScreen() {
   function applyWallyProfile(profile: WallyReactionProfile) {
     setFocusOverride(profile)
     setAngleIndex(0)
-    setOneShotTrigger({ name: profile.animationPreset, nonce: Date.now() })
+    setOneShotTrigger((prev) => ({ name: profile.animationPreset, nonce: (prev?.nonce ?? 0) + 1 }))
     triggerMoodHaptic(profile.mood)
     playReactionSfx(profile.sfx)
   }
@@ -212,8 +208,10 @@ export default function MyTradesScreen() {
   function handleTapWally() {
     const nextAngle = (angleIndex + 1) % 3
     setAngleIndex(nextAngle)
-    const nextAnim = pickReactionAnimation(Date.now())
-    setOneShotTrigger({ name: nextAnim, nonce: Date.now() })
+    setOneShotTrigger((prev) => {
+      const nextNonce = (prev?.nonce ?? 0) + 1
+      return { name: pickReactionAnimation(nextNonce), nonce: nextNonce }
+    })
     triggerTapHaptic()
     playTapSound()
   }
@@ -279,9 +277,7 @@ export default function MyTradesScreen() {
     <ScrollView
       className="flex-1"
       contentContainerStyle={{ paddingBottom: insets.bottom + 36, backgroundColor: pageBgColor }}
-      refreshControl={
-        <RefreshControl refreshing={isRefreshing && !isLoadingTrades} onRefresh={handleRefreshAll} />
-      }
+      refreshControl={<RefreshControl refreshing={isRefreshing && !isLoadingTrades} onRefresh={handleRefreshAll} />}
       showsVerticalScrollIndicator={false}
       style={{ backgroundColor: pageBgColor }}
     >
@@ -309,7 +305,11 @@ export default function MyTradesScreen() {
               My Trades
             </Text>
             <Text className="text-[11px] font-semibold" style={{ color: mutedColor }}>
-              {readAddress ? (isDemoEnabled && !connectedAddress ? 'Demo Trench Wallet' : ellipsify(readAddress)) : 'No Wallet'}
+              {readAddress
+                ? isDemoEnabled && !connectedAddress
+                  ? 'Demo Trench Wallet'
+                  : ellipsify(readAddress)
+                : 'No Wallet'}
             </Text>
           </View>
 
@@ -327,7 +327,17 @@ export default function MyTradesScreen() {
         {/* Commentary Readout */}
         <View className="mx-4 mt-1 rounded-2xl px-4 py-3" style={{ backgroundColor: primaryColor }}>
           <View className="flex-row items-center justify-between gap-2">
-            <Chip color={activeProfile.mood === 'celebrating' ? 'success' : activeProfile.mood === 'worried' ? 'danger' : 'accent'} size="sm" variant="soft">
+            <Chip
+              color={
+                activeProfile.mood === 'celebrating'
+                  ? 'success'
+                  : activeProfile.mood === 'worried'
+                    ? 'danger'
+                    : 'accent'
+              }
+              size="sm"
+              variant="soft"
+            >
               <Chip.Label>{focusOverride ? `Angle ${(angleIndex % 3) + 1}/3` : dnaReport.archetype}</Chip.Label>
             </Chip>
             {focusOverride ? (
@@ -446,10 +456,7 @@ export default function MyTradesScreen() {
                   backgroundColor: active ? primaryColor : 'transparent',
                 }}
               >
-                <Text
-                  className="text-xs font-bold"
-                  style={{ color: active ? foregroundColor : mutedColor }}
-                >
+                <Text className="text-xs font-bold" style={{ color: active ? foregroundColor : mutedColor }}>
                   {tab.label}
                 </Text>
               </Pressable>
@@ -558,12 +565,11 @@ export default function MyTradesScreen() {
                     </View>
 
                     {isExpanded ? (
-                      <View className="mt-1 flex-row flex-wrap gap-2 border-t pt-2.5" style={{ borderTopColor: borderColor }}>
-                        <Button
-                          onPress={() => setAuditMint(holding.mint)}
-                          size="sm"
-                          variant="outline"
-                        >
+                      <View
+                        className="mt-1 flex-row flex-wrap gap-2 border-t pt-2.5"
+                        style={{ borderTopColor: borderColor }}
+                      >
+                        <Button onPress={() => setAuditMint(holding.mint)} size="sm" variant="outline">
                           <Button.Label>Audit Token</Button.Label>
                         </Button>
                         <Button
@@ -693,7 +699,11 @@ export default function MyTradesScreen() {
                       </View>
 
                       <View className="flex-row items-center justify-between gap-2">
-                        <Text className="flex-1 text-sm font-extrabold" numberOfLines={1} style={{ color: foregroundColor }}>
+                        <Text
+                          className="flex-1 text-sm font-extrabold"
+                          numberOfLines={1}
+                          style={{ color: foregroundColor }}
+                        >
                           {`${formatAmount(trade.fromToken.amount)} ${trade.fromToken.symbol} → ${formatAmount(trade.toToken.amount)} ${trade.toToken.symbol}`}
                         </Text>
                         <Text className="text-sm font-bold" style={{ color: foregroundColor }}>
@@ -731,7 +741,10 @@ export default function MyTradesScreen() {
                               Execution vs. Spot Price
                             </Text>
                             <View className="gap-1">
-                              <View className="h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: surfaceSecondaryColor }}>
+                              <View
+                                className="h-2 w-full overflow-hidden rounded-full"
+                                style={{ backgroundColor: surfaceSecondaryColor }}
+                              >
                                 <View
                                   style={{
                                     width: `${execRatio}%`,
@@ -740,7 +753,10 @@ export default function MyTradesScreen() {
                                   }}
                                 />
                               </View>
-                              <View className="h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: surfaceSecondaryColor }}>
+                              <View
+                                className="h-2 w-full overflow-hidden rounded-full"
+                                style={{ backgroundColor: surfaceSecondaryColor }}
+                              >
                                 <View
                                   style={{
                                     width: `${spotRatio}%`,
@@ -757,19 +773,11 @@ export default function MyTradesScreen() {
 
                           <View className="flex-row flex-wrap gap-2">
                             {trade.poolAddress ? (
-                              <Button
-                                onPress={() => handleCopyPool(trade.poolAddress)}
-                                size="sm"
-                                variant="outline"
-                              >
+                              <Button onPress={() => handleCopyPool(trade.poolAddress)} size="sm" variant="outline">
                                 <Button.Label>{`Pool ${ellipsify(trade.poolAddress)}`}</Button.Label>
                               </Button>
                             ) : null}
-                            <Button
-                              onPress={() => setAuditMint(outcome.primaryLeg.mint)}
-                              size="sm"
-                              variant="outline"
-                            >
+                            <Button onPress={() => setAuditMint(outcome.primaryLeg.mint)} size="sm" variant="outline">
                               <Button.Label>Audit Token</Button.Label>
                             </Button>
                             <Button
@@ -794,9 +802,7 @@ export default function MyTradesScreen() {
                 onPress={() => void walletTradesQuery.fetchNextPage()}
                 variant="outline"
               >
-                <Button.Label>
-                  {walletTradesQuery.isFetchingNextPage ? 'Loading...' : 'Load Older Swaps'}
-                </Button.Label>
+                <Button.Label>{walletTradesQuery.isFetchingNextPage ? 'Loading...' : 'Load Older Swaps'}</Button.Label>
               </Button>
             ) : null}
           </View>
@@ -887,7 +893,10 @@ export default function MyTradesScreen() {
                         {`${item.count} swaps (${item.sharePct}%) · ${formatCompactUsd(item.volumeUsd)}`}
                       </Text>
                     </View>
-                    <View className="h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: surfaceSecondaryColor }}>
+                    <View
+                      className="h-2 w-full overflow-hidden rounded-full"
+                      style={{ backgroundColor: surfaceSecondaryColor }}
+                    >
                       <View style={{ width: `${item.sharePct}%`, height: '100%', backgroundColor: accentColor }} />
                     </View>
                   </View>

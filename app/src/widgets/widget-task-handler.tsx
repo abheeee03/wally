@@ -1,7 +1,7 @@
 import React from 'react'
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget'
 
-import { getWidgetState } from '@/features/widget/widget-storage'
+import { DEFAULT_WIDGET_DATA, DEFAULT_WIDGET_PREFS, getWidgetState } from '@/features/widget/widget-storage'
 import { WallyWidget } from '@/widgets/WallyWidget'
 
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<void> {
@@ -9,8 +9,12 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<
     case 'WIDGET_ADDED':
     case 'WIDGET_UPDATE':
     case 'WIDGET_RESIZED': {
-      const { data, prefs } = await getWidgetState()
-      props.renderWidget(<WallyWidget data={data} prefs={prefs} />)
+      try {
+        const { data, prefs } = await getWidgetState()
+        props.renderWidget(<WallyWidget data={data} prefs={prefs} />)
+      } catch {
+        props.renderWidget(<WallyWidget data={DEFAULT_WIDGET_DATA} prefs={DEFAULT_WIDGET_PREFS} />)
+      }
       break
     }
     case 'WIDGET_DELETED':
