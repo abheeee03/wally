@@ -11,10 +11,10 @@ _Built for the **Solana Mobile × CoinGecko API Long Tail Hackathon** (Solana Mo
 <table>
   <tr>
     <td width="50%" align="center">
-      <a href="https://github.com/abheeee03/wally/releases/tag/dev"><strong>Download APK →</strong></a>
+      <a href="https://github.com/abheeee03/wally/releases/tag/dev"><strong>Download APK</strong></a>
     </td>
     <td width="50%" align="center">
-      <a href="https://youtu.be/JGKJhcVj3qM"><strong>Watch Demo →</strong></a>
+      <a href="https://youtu.be/JGKJhcVj3qM"><strong>Watch Demo</strong></a>
     </td>
   </tr>
 </table>
@@ -40,43 +40,32 @@ _Built for the **Solana Mobile × CoinGecko API Long Tail Hackathon** (Solana Mo
 <table>
   <tr>
     <td width="33%" align="center">
-      <!-- Replace with Screenshot 1 -->
-      <img src="" alt="Screenshot 1" width="220" /><br />
-      <sub><strong>1. Home &amp; 3D Companion</strong></sub>
+      <img width="1080" height="2296" alt="1" src="https://github.com/user-attachments/assets/8cb9f665-8862-4a4b-914b-c6d788becdf0" />
+      <br />
     </td>
     <td width="33%" align="center">
-      <!-- Replace with Screenshot 2 -->
-      <img src="" alt="Screenshot 2" width="220" /><br />
-      <sub><strong>2. Portfolio &amp; Health</strong></sub>
+      <img width="1080" height="2296" alt="2 jpg" src="https://github.com/user-attachments/assets/1b38404c-0b4e-4079-a4c7-c425b7097396" />
+      <br />
     </td>
     <td width="33%" align="center">
-      <!-- Replace with Screenshot 3 -->
-      <img src="" alt="Screenshot 3" width="220" /><br />
-      <sub><strong>3. Token Security Audit</strong></sub>
+      <img width="1080" height="2296" alt="3 jpg" src="https://github.com/user-attachments/assets/be021e8a-7887-4408-b6d8-98c12e2e5b76" />
+      <br />
     </td>
   </tr>
   <tr>
     <td width="33%" align="center">
-      <!-- Replace with Screenshot 4 -->
-      <img src="" alt="Screenshot 4" width="220" /><br />
-      <sub><strong>4. My Trades Coach</strong></sub>
+      <img width="1080" height="2300" alt="4 jpg" src="https://github.com/user-attachments/assets/6b064060-5db0-4de4-a3d4-3ee9b3812c0e" />
+      <br />
     </td>
     <td width="33%" align="center">
       <!-- Replace with Screenshot 5 -->
-      <img src="" alt="Screenshot 5" width="220" /><br />
-      <sub><strong>5. Brief Me &amp; Insights</strong></sub>
+      <img width="1080" height="2296" alt="IMG_20261216_022624 jpg" src="https://github.com/user-attachments/assets/abed4fe3-ae5a-4c09-aa8f-f6b69b8ea611" />
+      <br />
     </td>
     <td width="33%" align="center">
       <!-- Replace with Screenshot 6 -->
-      <img src="" alt="Screenshot 6" width="220" /><br />
-      <sub><strong>6. SOL Rent Recovery</strong></sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="33%" align="center">
-      <!-- Replace with Screenshot 7 -->
-      <img src="" alt="Screenshot 7" width="220" /><br />
-      <sub><strong>7. 4×2 Android Widget</strong></sub>
+      <img width="1080" height="2276" alt="IMG_20261216_022631 jpg" src="https://github.com/user-attachments/assets/c488db21-6dbf-4531-97df-c229289eacb9" />
+      <br />
     </td>
   </tr>
 </table>
