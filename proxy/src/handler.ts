@@ -77,7 +77,7 @@ export async function handleRequest(
 
     if (request.method === 'POST' && pathname === '/siws/nonce') {
       const { handleSiwsNonce } = await import('./routes/siws.js')
-      return handleSiwsNonce(corsHeaders)
+      return handleSiwsNonce(env, corsHeaders)
     }
 
     if (request.method === 'POST' && pathname === '/siws/verify') {

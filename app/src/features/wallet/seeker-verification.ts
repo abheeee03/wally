@@ -1,3 +1,4 @@
+import { getBase64Encoder } from '@solana/kit'
 import type { SignInOutput, SignInPayload } from '@wallet-ui/react-native-kit'
 import { atom } from 'nanostores'
 import { createMMKV } from 'react-native-mmkv'
@@ -128,6 +129,61 @@ export function syncSeekerEntitlementForWallet(
   return next
 }
 
+const base64Encoder = getBase64Encoder()
+const SIWS_HEADER_MARKER = ' wants you to sign in with your Solana account:'
+
+function decodeBase64Bytes(value: string): Uint8Array | null {
+  const trimmed = value.trim()
+  if (!trimmed || !/^[A-Za-z0-9+/_-]+=*$/.test(trimmed)) {
+    return null
+  }
+  const standard = trimmed.replace(/-/g, '+').replace(/_/g, '/')
+  const padded = standard.length % 4 === 0 ? standard : standard.padEnd(standard.length + (4 - (standard.length % 4)), '=')
+  try {
+    return new Uint8Array(base64Encoder.encode(padded))
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Normalizes SIWS output bytes from `@wallet-ui/react-native-kit`.
+ * `@wallet-ui/react-native-kit`'s `convertSignInResult` runs `TextEncoder.encode()` on MWA's
+ * Base64 `signature` and `signed_message` strings instead of Base64-decoding them.
+ * Decode Base64-encoded ASCII bytes back to raw Ed25519 signature + UTF-8 SIWS message bytes.
+ */
+export function normalizeSiwsOutput(output: Pick<SignInOutput, 'signature' | 'signedMessage'>): {
+  signature: Uint8Array
+  signedMessage: Uint8Array
+} {
+  let signatureBytes = output.signature
+  let signatureWasBase64 = false
+  if (signatureBytes.length !== 64) {
+    const decodedSig = decodeBase64Bytes(new TextDecoder().decode(signatureBytes))
+    if (decodedSig && decodedSig.length === 64) {
+      signatureBytes = decodedSig
+      signatureWasBase64 = true
+    }
+  }
+
+  let signedMessageBytes = output.signedMessage
+  const rawMessageText = new TextDecoder().decode(signedMessageBytes)
+  if (!rawMessageText.includes(SIWS_HEADER_MARKER)) {
+    const decodedMsg = decodeBase64Bytes(rawMessageText)
+    if (decodedMsg && decodedMsg.length > 0) {
+      const decodedText = new TextDecoder().decode(decodedMsg)
+      if (decodedText.includes(SIWS_HEADER_MARKER) || signatureWasBase64) {
+        signedMessageBytes = decodedMsg
+      }
+    }
+  }
+
+  return {
+    signature: signatureBytes,
+    signedMessage: signedMessageBytes,
+  }
+}
+
 /**
  * Verifies Seeker device ownership via Sign-In-With-Solana + server-side Token-2022 SGT check.
  * Arc entitlement is only granted when the backend verifies both the SIWS signature and mainnet SGT holding.
@@ -178,11 +234,13 @@ export async function verifyWalletSeekerOwnership({
         throw new Error('Signed-in wallet does not match the connected account.')
       }
 
+      const normalized = normalizeSiwsOutput(output)
+
       const verified = await verifySiwsSeeker({
         address,
         nonce: issued.nonce,
-        signature: Array.from(output.signature),
-        signedMessage: Array.from(output.signedMessage),
+        signature: Array.from(normalized.signature),
+        signedMessage: Array.from(normalized.signedMessage),
       })
 
       const isSeeker = Boolean(verified.verified && verified.isSeeker && verified.unlockedSkins.includes('arc'))

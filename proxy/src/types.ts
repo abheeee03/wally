@@ -4,6 +4,7 @@ export interface Env {
   ALLOWED_ORIGINS?: string | undefined
   SOLANA_MAINNET_RPC_URL?: string | undefined
   SEEKER_DEV_ALLOWLIST?: string | undefined
+  SIWS_SECRET?: string | undefined
 }
 
 export interface SiwsNoncePayload {

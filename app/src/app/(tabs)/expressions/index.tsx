@@ -23,7 +23,6 @@ import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 const DEMO_CYCLE: WallyAnimationName[] = [
   'Wally_Hello',
   'Mixamo_Happy_Idle',
-  'Mixamo_Excited',
   'Mixamo_Silly_Dancing',
   'Mixamo_Twist_Dance',
   'Mixamo_Hook_Punch',
@@ -39,7 +38,7 @@ const MOOD_PRESETS: { mood: WallyMood; anim: WallyAnimationName; label: string }
   { mood: 'alert', anim: 'Mixamo_Nervously_Look_Around', label: 'Alert' },
   { mood: 'worried', anim: 'Mixamo_Sad_Idle', label: 'Worried' },
   { mood: 'sleeping', anim: 'Wally_Idle', label: 'Calm' },
-  { mood: 'celebrating', anim: 'Mixamo_Excited', label: 'Celebrating' },
+  { mood: 'celebrating', anim: 'Mixamo_Twist_Dance', label: 'Celebrating' },
 ]
 
 export default function ExpressionsScreen() {

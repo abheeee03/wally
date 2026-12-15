@@ -7,7 +7,7 @@
     { "source": "/news", "destination": "/api/news" },
     { "source": "/token-audit", "destination": "/api/token-audit" },
     { "source": "/rpc", "destination": "/api/rpc" },
-    { "source": "/siws/nonce", "destination": "/api/siws" },
-    { "source": "/siws/verify", "destination": "/api/siws" }
+    { "source": "/siws/nonce", "destination": "/api/siws/nonce" },
+    { "source": "/siws/verify", "destination": "/api/siws/verify" }
   ]
 }

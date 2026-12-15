@@ -9,7 +9,6 @@ export const WALLY_PIXEL_ANIMATION_NAMES = [
   'Wally_Shake_Mad',
   'Mixamo_Happy_Idle',
   'Mixamo_Acknowledging',
-  'Mixamo_Excited',
   'Mixamo_Breakdance_Ready',
   'Mixamo_Silly_Dancing',
   'Mixamo_Twist_Dance',
@@ -94,7 +93,7 @@ export function resolveWallyAnimation(options: {
   const { mood, healthScore, isScanningOrLoading, activeChip, hasRentClaimable, isExtremeFear } = options
 
   if (mood === 'celebrating') {
-    return 'Mixamo_Excited'
+    return 'Mixamo_Twist_Dance'
   }
 
   if (isScanningOrLoading) {
@@ -102,7 +101,7 @@ export function resolveWallyAnimation(options: {
   }
 
   if (activeChip === 'scan_rent') {
-    return hasRentClaimable ? 'Mixamo_Excited' : 'Mixamo_Acknowledging'
+    return hasRentClaimable ? 'Mixamo_Happy_Idle' : 'Mixamo_Acknowledging'
   }
 
   if (activeChip === 'market_pulse') {
@@ -140,7 +139,7 @@ const COMPANION_TAP_REACTIONS: readonly WallyAnimationName[] = [
   'Happy',
   'Mixamo_Happy_Idle',
   'Wink',
-  'Mixamo_Excited',
+  'Mixamo_Twist_Dance',
 ]
 
 export function pickCompanionTapReaction(tapCount: number): WallyAnimationName {

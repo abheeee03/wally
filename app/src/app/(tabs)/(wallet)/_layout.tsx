@@ -22,15 +22,8 @@ export default function WalletLayout() {
       <Stack.Screen
         name="brief-me"
         options={{
-          headerTitle: () => (
-            <ShellUiHeaderTitle
-              foregroundColor={foregroundColor}
-              icon="featured"
-              tintColor={tintColor}
-              title="Wally Brief"
-            />
-          ),
-          title: 'Wally Brief',
+          headerShown: false,
+          title: "Wally's Intel",
         }}
       />
       <Stack.Screen

@@ -368,7 +368,7 @@ export function CompanionDashboard({
   const autoStateTrigger = useMemo<{ name: WallyAnimationName; nonce: string } | null>(() => {
     if (isCelebrating) {
       return {
-        name: 'Mixamo_Excited',
+        name: 'Mixamo_Twist_Dance',
         nonce: `cel:${readAddress ?? 'anon'}:${refreshEpoch}`,
       }
     }
@@ -428,13 +428,9 @@ export function CompanionDashboard({
   function handleTapWally() {
     const nextOpen = !showQuickActions
     setShowQuickActions(nextOpen)
-    if (nextOpen) {
-      setPreferTapTrigger(false)
-      triggerTapHaptic()
-      playTapSound()
-    } else {
-      triggerPetQuipReaction()
-    }
+    setPreferTapTrigger(false)
+    triggerTapHaptic()
+    playTapSound()
   }
 
   function handlePressBriefMe() {
@@ -734,7 +730,7 @@ export function CompanionDashboard({
     if (motionReaction === 'Wally_Shake_Mad') {
       return {
         headline: 'Whoa!! Easy fren!',
-        subtext: 'Quit shaking me—my CoinGecko circuits are spinning!',
+        subtext: 'Quit shaking me—my market circuits are spinning!',
         tagLabel: 'Shaking',
         canDismiss: false,
         triggerKey: 'motion:shake',
@@ -769,7 +765,7 @@ export function CompanionDashboard({
     if (isBriefScanning && latestBriefReadout) {
       return {
         headline: latestBriefReadout.heroHeadline,
-        subtext: 'Scanning live CoinGecko insights & bag liquidity...',
+        subtext: 'Scanning live market insights & bag liquidity...',
         tagLabel: 'Scanning',
         canDismiss: false,
         triggerKey: `scan:${latestBriefReadout.id}`,
@@ -806,7 +802,7 @@ export function CompanionDashboard({
         headline: wallyGreeting,
         subtext: isInitialDataReady
           ? 'Tap me, tilt your phone, or ask a question below.'
-          : 'Syncing your Solana bags & live CoinGecko telemetry...',
+          : 'Syncing your Solana bags & live market telemetry...',
         tagLabel: null,
         canDismiss: false,
         triggerKey: `greet:${readAddress ?? 'anon'}:${refreshEpoch}`,
@@ -1099,13 +1095,11 @@ export function CompanionDashboard({
           fearAndGreedValue={fearAndGreed?.value ?? null}
           isDark={isDark}
           isScanning={isBriefScanning}
-          onClose={() => setShowQuickActions(false)}
-          onPressBriefMe={handlePressBriefMe}
-          onPressGuard={() => {
+          onClose={() => {
             triggerChipHaptic()
             setShowQuickActions(false)
-            router.push('/settings')
           }}
+          onPressBriefMe={handlePressBriefMe}
           onPressMarketPulse={handlePressMarketPulseAction}
           onPressSweepRent={handlePressSweepRentAction}
           reclaimableSol={reclaimableSol}

@@ -47,12 +47,13 @@ describe('wally 3D GLB models & pixel-LED animations', () => {
   })
 
   for (const fileName of modelFiles) {
-    it(`${fileName} contains all 26 animations (including Wally_Idle, Wally_Tilt_*, Wally_Shake_Mad), Px_Face_Root, 20 Px_* meshes, and Bot_Charger_Root`, () => {
+    it(`${fileName} contains all 25 animations (without Mixamo_Excited), Px_Face_Root, 20 Px_* meshes, and Bot_Charger_Root`, () => {
       const gltf = readGlbJson(path.join(modelsDir, fileName))
       const animNames = gltf.animations.map((a) => a.name)
       const nodeNames = new Set(gltf.nodes.map((n) => n.name).filter(Boolean))
       const matNames = new Set(gltf.materials.map((m) => m.name))
 
+      expect(animNames).not.toContain('Mixamo_Excited')
       expect(animNames).toHaveLength(WALLY_ANIMATION_NAMES.length)
       for (const expected of WALLY_ANIMATION_NAMES) {
         expect(animNames).toContain(expected)

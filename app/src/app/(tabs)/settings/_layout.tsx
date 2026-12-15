@@ -1,9 +1,9 @@
 import { Stack } from 'expo-router/stack'
 
-import { ShellUiHeaderTitle, useNavigationHeaderOptions } from '@/features/shell/ui/shell-ui-page-header'
+import { useNavigationHeaderOptions } from '@/features/shell/ui/shell-ui-page-header'
 
 export default function SettingsLayout() {
-  const { foregroundColor, navigationHeaderOptions, tintColor } = useNavigationHeaderOptions()
+  const { navigationHeaderOptions } = useNavigationHeaderOptions()
 
   return (
     <Stack
@@ -22,14 +22,7 @@ export default function SettingsLayout() {
       <Stack.Screen
         name="widget"
         options={{
-          headerTitle: () => (
-            <ShellUiHeaderTitle
-              foregroundColor={foregroundColor}
-              icon="phone"
-              tintColor={tintColor}
-              title="Widget Settings"
-            />
-          ),
+          headerShown: false,
           title: 'Widget Settings',
         }}
       />

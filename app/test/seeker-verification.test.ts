@@ -173,4 +173,51 @@ describe('seeker-verification', () => {
     expect($seekerSession.get().isSeeker).toBe(false)
     expect($arcUnlocked.get()).toBe(false)
   })
+
+  it('decodes Base64-encoded MWA SignInResult bytes produced by @wallet-ui/react-native-kit', async () => {
+    const issued = {
+      chainId: 'solana:mainnet' as const,
+      domain: 'wally',
+      expirationTime: '2026-12-10T16:10:00.000Z',
+      issuedAt: '2026-12-10T16:05:00.000Z',
+      nonce: '0194123456789abcdef0123456789abcdef0123456789abcdef012345678',
+      statement: 'Sign in with your wallet to verify Seeker device ownership and unlock Arc.',
+      uri: 'wally://wally',
+      version: '1' as const,
+    }
+    fetchSiwsNonceMock.mockResolvedValueOnce(issued)
+    verifySiwsSeekerMock.mockResolvedValueOnce({
+      address: SEEKER_WALLET,
+      verified: true,
+      isSeeker: true,
+      mintAddresses: ['SgtMint111111111111111111111111111111111111'],
+      unlockedSkins: ['arc'],
+      verifiedAt: '2026-12-10T16:05:02.000Z',
+    })
+
+    const rawSig = new Uint8Array(64).map((_, i) => (i * 7) & 0xff)
+    const rawMsgText = `wally wants you to sign in with your Solana account:\n${SEEKER_WALLET}\n\n${issued.statement}\n\nURI: ${issued.uri}\nVersion: 1\nChain ID: solana:mainnet\nNonce: ${issued.nonce}\nIssued At: ${issued.issuedAt}\nExpiration Time: ${issued.expirationTime}`
+    const rawMsg = new TextEncoder().encode(rawMsgText)
+
+    // @wallet-ui/react-native-kit convertSignInResult runs TextEncoder.encode on Base64 strings.
+    const mwaEncodedSignIn = createFakeSignIn(SEEKER_WALLET, {
+      signature: new TextEncoder().encode(Buffer.from(rawSig).toString('base64')),
+      signedMessage: new TextEncoder().encode(Buffer.from(rawMsg).toString('base64')),
+    })
+
+    const session = await verifyWalletSeekerOwnership({
+      address: SEEKER_WALLET,
+      signIn: mwaEncodedSignIn,
+    })
+
+    expect(verifySiwsSeekerMock).toHaveBeenCalledWith({
+      address: SEEKER_WALLET,
+      nonce: issued.nonce,
+      signature: Array.from(rawSig),
+      signedMessage: Array.from(rawMsg),
+    })
+    expect(session.status).toBe('verified-seeker')
+    expect(session.isSeeker).toBe(true)
+    expect($arcUnlocked.get()).toBe(true)
+  })
 })

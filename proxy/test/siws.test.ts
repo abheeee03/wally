@@ -54,7 +54,7 @@ describe('siws + seeker genesis token verification', () => {
     expect(body.domain).toBe('wally')
     expect(body.uri).toBe('wally://wally')
     expect(body.version).toBe('1')
-    expect(body.nonce).toMatch(/^[a-f0-9]{32}$/)
+    expect(body.nonce).toMatch(/^[a-f0-9]{60}$/)
     expect(Date.parse(body.expirationTime)).toBeGreaterThan(Date.parse(body.issuedAt))
   })
 
@@ -196,6 +196,46 @@ describe('siws + seeker genesis token verification', () => {
         },
       }),
     ).rejects.toMatchObject({ status: 503 })
+  })
+
+  it('supports Vercel /api/siws/nonce routing and stateless HMAC verification across cold starts', async () => {
+    const serverlessEnv: Env = {
+      ...baseEnv,
+      SIWS_SECRET: 'test-vercel-siws-secret-value',
+    }
+    const now = Date.now()
+    const wallet = createTestWallet()
+
+    const nonceRes = await handleRequest(
+      new Request('https://proxy.test/api/siws/nonce', { method: 'POST' }),
+      serverlessEnv,
+    )
+    expect(nonceRes.status).toBe(200)
+    const issued = (await nonceRes.json()) as SiwsNoncePayload
+
+    // Simulate separate Vercel serverless function instance with empty in-memory Map.
+    clearSiwsChallenges()
+
+    const submission = wallet.signChallenge(issued)
+    const result = await verifySeekerChallenge(submission, serverlessEnv, {
+      now: now + 5_000,
+      lookupSgtMints: async () => ['SgtMint111111111111111111111111111111111111'],
+    })
+    expect(result.isSeeker).toBe(true)
+    expect(result.unlockedSkins).toEqual(['arc'])
+
+    // Tampered HMAC nonce must be rejected even when not in memory.
+    const tamperedNonce = `${issued.nonce.slice(0, -1)}${issued.nonce.endsWith('0') ? '1' : '0'}`
+    await expect(
+      verifySeekerChallenge(
+        wallet.signChallenge({ ...issued, nonce: tamperedNonce }),
+        serverlessEnv,
+        {
+          now: now + 5_000,
+          lookupSgtMints: async () => ['SgtMint111111111111111111111111111111111111'],
+        },
+      ),
+    ).rejects.toMatchObject({ status: 401 })
   })
 
   it('supports server-side SEEKER_DEV_ALLOWLIST after valid SIWS verification', async () => {

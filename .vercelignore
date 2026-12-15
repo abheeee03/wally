@@ -1,0 +1,7 @@
+app
+.agents
+.claude
+scripts
+proxy/node_modules
+proxy/.env
+.env.local

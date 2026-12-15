@@ -61,7 +61,7 @@ const PREVIEW_LOOP_ANIMATIONS: readonly WallyAnimationName[] = [
   'Wally_Idle',
   'Wally_Hello',
   'Wally_Idle',
-  'Mixamo_Excited',
+  'Mixamo_Happy_Idle',
   'Wally_Idle',
   'Mixamo_Breakdance_Ready',
 ]
@@ -266,7 +266,7 @@ export default function CustomizeScreen() {
     if (result.isSeeker) {
       playCelebrateSound()
       setWallySkin('arc')
-      triggerReaction('Mixamo_Excited')
+      triggerReaction('Mixamo_Twist_Dance')
       toast.show({
         id: ARC_LOCKED_TOAST_ID,
         label: 'Seeker Verified · Arc Unlocked',
@@ -310,7 +310,7 @@ export default function CustomizeScreen() {
     triggerTapHaptic()
     playCelebrateSound()
     if (setWallySkin(previewSkinId)) {
-      triggerReaction('Mixamo_Excited')
+      triggerReaction('Mixamo_Twist_Dance')
     }
   }
 

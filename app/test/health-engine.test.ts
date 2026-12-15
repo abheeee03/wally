@@ -267,7 +267,7 @@ describe('health-engine & mood-mapper', () => {
   it('maps moods, scanning state, and dialogue chips to wally.glb animations', () => {
     expect(
       resolveWallyAnimation({ mood: 'celebrating', healthScore: 100, isScanningOrLoading: true, activeChip: null }),
-    ).toBe('Mixamo_Excited')
+    ).toBe('Mixamo_Twist_Dance')
     expect(
       resolveWallyAnimation({ mood: 'happy', healthScore: 100, isScanningOrLoading: true, activeChip: null }),
     ).toBe('Wally_Idle')
@@ -302,14 +302,14 @@ describe('health-engine & mood-mapper', () => {
         activeChip: 'scan_rent',
         hasRentClaimable: true,
       }),
-    ).toBe('Mixamo_Excited')
+    ).toBe('Mixamo_Happy_Idle')
     expect(pickReactionAnimation(0)).toBe('Wally_Hello')
     expect(pickReactionAnimation(1)).toBe('Idle')
     expect(pickReactionAnimation(2)).toBe('Wally_Hello')
     expect(pickCompanionTapReaction(0)).toBe('Wally_Hello')
     expect(pickCompanionTapReaction(1)).toBe('Mixamo_Acknowledging')
     expect(pickCompanionTapReaction(2)).toBe('Happy')
-    expect(pickCompanionTapReaction(5)).toBe('Mixamo_Excited')
+    expect(pickCompanionTapReaction(5)).toBe('Mixamo_Twist_Dance')
     expect(shouldShowMouth('Idle')).toBe(false)
     expect(shouldShowMouth('Sleep')).toBe(false)
     expect(shouldShowMouth('Happy')).toBe(true)

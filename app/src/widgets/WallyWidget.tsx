@@ -46,9 +46,9 @@ function formatUpdatedClock(iso: string): string {
 }
 
 export function WallyWidget({ data, prefs }: { data: WidgetData; prefs: WidgetPrefs }) {
-  const effectivePose = resolveWidgetPose(data.mood, prefs.wallyPose)
+  const effectivePose = resolveWidgetPose(data.mood, 'auto')
   const poseImage = WALLY_POSE_IMAGES[effectivePose] as ImageWidgetSource
-  const moodColor = prefs.wallyPose !== 'auto' ? MOOD_COLORS[effectivePose] : (MOOD_COLORS[data.mood] ?? '#14F195')
+  const moodColor = MOOD_COLORS[data.mood] ?? '#14F195'
   const poseBorderColor = POSE_BORDER_COLORS[effectivePose]
 
   const maskedValue = '$••••'

@@ -171,7 +171,7 @@ export const WALLY_DIALOGUE = {
     '10/10 head pats. Still auditing your bags tho.',
     'System status: blushing. Go sweep that rent.',
     'Careful, my ceramic shell is freshly polished.',
-    "Okay okay I'm awake, checking CoinGecko rn.",
+    "Okay okay I'm awake, checking the market rn.",
     "Petting me won't fix a thin pool, bestie.",
   ],
 

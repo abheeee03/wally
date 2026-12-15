@@ -96,7 +96,7 @@ describe('brief-me', () => {
     expect(signal.buttonSublabel).toContain('MMEME')
   })
 
-  it('calls out riskiest thin-pool bag first and cycles CoinGecko /insights readouts', () => {
+  it("calls out riskiest thin-pool bag first and cycles Wally's Intel readouts", () => {
     const evaluation = evaluateWalletHealth(SAMPLE_WALLET, null, SAMPLE_PULSE)
     const readouts = buildWallyBriefReadouts({
       walletSummary: SAMPLE_WALLET,
@@ -120,10 +120,10 @@ describe('brief-me', () => {
       index: 1,
     })
     expect(second.mode).toBe('brief')
-    expect(second.badge).toBe('CoinGecko /insights')
+    expect(second.badge).toBe("Wally's Intel")
   })
 
-  it('switches to Brief Me when wallet is clean and insights are available', () => {
+  it("switches to Wally's Intel when wallet is clean and insights are available", () => {
     const cleanWallet: WalletSummaryResponse = {
       ...SAMPLE_WALLET,
       totalValueUsd: 300,
@@ -142,6 +142,6 @@ describe('brief-me', () => {
 
     expect(signal.hasFreshInsightOrRisk).toBe(true)
     expect(signal.hasRisk).toBe(false)
-    expect(signal.buttonLabel).toBe('Brief Me')
+    expect(signal.buttonLabel).toBe("Wally's Intel")
   })
 })

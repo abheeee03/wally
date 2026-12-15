@@ -18,6 +18,7 @@ export function getEnvFromProcess(): Env {
     ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS,
     SOLANA_MAINNET_RPC_URL: process.env.SOLANA_MAINNET_RPC_URL,
     SEEKER_DEV_ALLOWLIST: process.env.SEEKER_DEV_ALLOWLIST,
+    SIWS_SECRET: process.env.SIWS_SECRET,
   }
 }
 

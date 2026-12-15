@@ -86,8 +86,8 @@ export function getBriefSignalSummary(options: {
   return {
     hasFreshInsightOrRisk: hasInsights || evaluation.flags.length > 0,
     hasRisk: false,
-    buttonLabel: 'Brief Me',
-    buttonSublabel: 'CoinGecko /insights',
+    buttonLabel: "Wally's Intel",
+    buttonSublabel: 'Live Intel',
   }
 }
 
@@ -177,7 +177,7 @@ export function buildWallyBriefReadouts(options: {
     })
   }
 
-  // 3. CoinGecko /insights trending Solana mover readout
+  // 3. Trending Solana mover readout
   const pools = marketPulse?.trendingPools ?? []
   if (pools.length > 0) {
     const safePool =
@@ -189,14 +189,14 @@ export function buildWallyBriefReadouts(options: {
     readouts.push({
       id: `pulse-${safePool.poolAddress}`,
       mode: 'brief',
-      badge: 'CoinGecko /insights',
+      badge: "Wally's Intel",
       sourceTag: 'Solana Trench Radar',
       heroHeadline: isFear
         ? `Charts spooked (F&G ${fg?.value}), ${symbol} still moving`
         : `${symbol} running ${formatPct(safePool.priceChange24h)} on ${formatCompactMoney(safePool.liquidityUsd)} depth`,
-      heroSubtext: `CoinGecko /insights radar clocked ${safePool.name} doing ${formatCompactMoney(safePool.volume24hUsd)} 24h vol (${verdict.badge}). ${verdict.tier === 'risky' ? 'Trap alert — skip thin size.' : 'Clean reserve depth if you are watching entries.'}`,
+      heroSubtext: `Market radar clocked ${safePool.name} doing ${formatCompactMoney(safePool.volume24hUsd)} 24h vol (${verdict.badge}). ${verdict.tier === 'risky' ? 'Trap alert — skip thin size.' : 'Clean reserve depth if you are watching entries.'}`,
       wallyMood: isFear ? 'alert' : 'happy',
-      wallyAnimation: isFear ? 'Mixamo_Nervously_Look_Around' : 'Mixamo_Excited',
+      wallyAnimation: isFear ? 'Mixamo_Nervously_Look_Around' : 'Mixamo_Happy_Idle',
       inspectMint: safePool.baseTokenMint,
       stats: [
         {
@@ -216,16 +216,16 @@ export function buildWallyBriefReadouts(options: {
     })
   }
 
-  // 4. CoinGecko News /insights headline readout
+  // 4. Market news headline readout
   if (articles.length > 0) {
     const topArticle = articles[0]!
     readouts.push({
       id: `news-${topArticle.url}`,
       mode: 'brief',
-      badge: 'CoinGecko /insights',
+      badge: "Wally's Intel",
       sourceTag: topArticle.sourceName,
-      heroHeadline: 'Fresh alpha off CoinGecko wire',
-      heroSubtext: `"${topArticle.title}" — ${fg ? `Market F&G sits at ${fg.value}/100 rn.` : 'Live on your /insights feed.'} Stay sharp, don't FOMO blind.`,
+      heroHeadline: 'Fresh alpha off the market wire',
+      heroSubtext: `"${topArticle.title}" — ${fg ? `Market F&G sits at ${fg.value}/100 rn.` : 'Live on your Insights feed.'} Stay sharp, don't FOMO blind.`,
       wallyMood: 'happy',
       wallyAnimation: 'Mixamo_Acknowledging',
       articleUrl: topArticle.url,
@@ -282,10 +282,10 @@ export function buildWallyBriefReadouts(options: {
     readouts.push({
       id: 'healthy-vibing',
       mode: 'brief',
-      badge: 'CoinGecko /insights',
-      sourceTag: 'Caretaker Brief',
+      badge: "Wally's Intel",
+      sourceTag: 'Caretaker Intel',
       heroHeadline: `Bags looking crispy (${evaluation.score}/100)`,
-      heroSubtext: `Zero thin-pool traps detected and CoinGecko pulse is ${fg ? `at ${fg.value}/100 (${fg.label.replace('_', ' ')})` : 'steady'}. Keep those diamond circuits calm.`,
+      heroSubtext: `Zero thin-pool traps detected and market pulse is ${fg ? `at ${fg.value}/100 (${fg.label.replace('_', ' ')})` : 'steady'}. Keep those diamond circuits calm.`,
       wallyMood: 'happy',
       wallyAnimation: 'Mixamo_Happy_Idle',
       stats: [

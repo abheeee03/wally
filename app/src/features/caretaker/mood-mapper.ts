@@ -168,7 +168,7 @@ export function buildDialogueChipReply(
     : 'No trending pools loaded yet'
 
   return {
-    headline: 'CoinGecko Market Pulse',
+    headline: 'Market Pulse',
     message: `${fngText}. ${poolText}.`,
   }
 }

@@ -7,13 +7,12 @@ import { Separator } from 'heroui-native/separator'
 import { Switch } from 'heroui-native/switch'
 import { useToast } from 'heroui-native/toast'
 import { useCallback, useEffect, useState } from 'react'
-import { Image, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native'
+import { Platform, Pressable, Text, useWindowDimensions, View } from 'react-native'
 import { requestPinWidget, WidgetPreview } from 'react-native-android-widget'
-
 import { useCSSVariable } from 'uniwind'
-import { DuotoneAddIcon, DuotoneFeaturedIcon, DuotonePhoneIcon } from '@/components/icons/duotone'
+
+import { DuotoneAddIcon, DuotonePhoneIcon } from '@/components/icons/duotone'
 import { $widgetRevision, updateWallyWidgetPrefs, WALLY_WIDGET_NAME } from '@/features/widget/sync-widget'
-import { WALLY_WIDGET_POSES } from '@/features/widget/widget-poses'
 import {
   DEFAULT_WIDGET_DATA,
   DEFAULT_WIDGET_PREFS,
@@ -70,7 +69,7 @@ export function WidgetSettingsCard({ refreshKey }: { refreshKey?: string }) {
     }, []),
   )
 
-  const previewWidth = Math.max(250, Math.min(324, Math.floor(screenWidth - 72)))
+  const previewWidth = Math.max(250, Math.min(340, Math.floor(screenWidth - 32)))
   const previewHeight = 160
 
   const renderPreviewWidget = useCallback(
@@ -120,18 +119,19 @@ export function WidgetSettingsCard({ refreshKey }: { refreshKey?: string }) {
   }
 
   return (
-    <Card className="gap-4 p-5">
-      <View className="gap-1">
+    <View className="gap-5">
+      {/* Description heading outside the box */}
+      <View className="gap-1 px-1">
         <View className="flex-row items-center gap-2">
           <DuotonePhoneIcon color={foregroundColor} size={22} />
-          <Card.Title className="flex-1 text-lg font-bold">Home Screen Widget</Card.Title>
+          <Text className="flex-1 text-lg font-semibold text-foreground">Home Screen Widget</Text>
         </View>
-        <Card.Description className="leading-relaxed">
-          Customize what Wally shows on your Android home screen. Changes update the live preview and pinned widget
-          immediately.
-        </Card.Description>
+        <Text className="font-normal text-sm leading-5 text-muted">
+          Customize what Wally shows on your home screen.
+        </Text>
       </View>
 
+      {/* Live Widget Preview */}
       <View className="items-center py-1">
         <WidgetPreview
           height={previewHeight}
@@ -141,81 +141,54 @@ export function WidgetSettingsCard({ refreshKey }: { refreshKey?: string }) {
         />
       </View>
 
-      <View className="gap-2.5">
-        <Text className="text-xs font-bold uppercase tracking-wider text-muted">Wally Face Pose</Text>
-        <View className="flex-row flex-wrap gap-2">
-          {WALLY_WIDGET_POSES.map((pose) => {
-            const isSelected = widgetPrefs.wallyPose === pose.id
-            return (
-              <Pressable
-                accessibilityRole="radio"
-                accessibilityState={{ selected: isSelected }}
-                className={`items-center gap-1 rounded-2xl border px-2.5 py-2 ${
-                  isSelected ? 'border-accent bg-accent/15' : 'border-border bg-surface-secondary'
-                }`}
-                key={pose.id}
-                onPress={() => void handleUpdatePref('wallyPose', pose.id)}
-              >
-                <View className="h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-black">
-                  {pose.image ? (
-                    <Image resizeMode="contain" source={pose.image} style={{ height: 38, width: 38 }} />
-                  ) : (
-                    <DuotoneFeaturedIcon color={foregroundColor} size={18} />
-                  )}
-                </View>
-                <Text className={`text-[11px] font-semibold ${isSelected ? 'text-foreground' : 'text-muted'}`}>
-                  {pose.label}
-                </Text>
-              </Pressable>
-            )
-          })}
-        </View>
-      </View>
+      {/* Grouped Settings Box */}
+      <View className="gap-2">
+        <Text className="px-1 text-base font-normal text-muted">Visible Widget Fields</Text>
+        <Card className="gap-3 p-5">
+          {FIELD_CHECKBOX_ITEMS.map((item) => (
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: widgetPrefs[item.key] }}
+              className="flex-row items-center justify-between gap-3 py-0.5"
+              key={item.key}
+              onPress={() => void handleUpdatePref(item.key, !widgetPrefs[item.key])}
+            >
+              <View className="flex-1">
+                <Text className="text-sm font-semibold text-foreground">{item.label}</Text>
+                <Text className="font-normal text-xs text-muted">{item.description}</Text>
+              </View>
+              <Checkbox
+                accessibilityLabel={`Toggle ${item.label}`}
+                isSelected={widgetPrefs[item.key]}
+                onSelectedChange={(nextValue) => void handleUpdatePref(item.key, nextValue)}
+                variant="secondary"
+              />
+            </Pressable>
+          ))}
 
-      <View className="gap-3">
-        <Text className="text-xs font-bold uppercase tracking-wider text-muted">Visible Widget Fields</Text>
-        {FIELD_CHECKBOX_ITEMS.map((item) => (
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: widgetPrefs[item.key] }}
-            className="flex-row items-center justify-between gap-3 py-0.5"
-            key={item.key}
-            onPress={() => void handleUpdatePref(item.key, !widgetPrefs[item.key])}
-          >
+          <Separator className="my-1" />
+
+          <View className="flex-row items-center justify-between gap-3">
             <View className="flex-1">
-              <Text className="text-sm font-semibold text-foreground">{item.label}</Text>
-              <Text className="font-normal text-xs text-muted">{item.description}</Text>
+              <Text className="text-sm font-semibold text-foreground">Privacy Mode</Text>
+              <Text className="font-normal text-xs text-muted">Mask dollar and PnL amounts as $••••</Text>
             </View>
-            <Checkbox
-              accessibilityLabel={`Toggle ${item.label}`}
-              isSelected={widgetPrefs[item.key]}
-              onSelectedChange={(nextValue) => void handleUpdatePref(item.key, nextValue)}
-              variant="secondary"
+            <Switch
+              accessibilityLabel="Toggle Privacy Mode"
+              isSelected={widgetPrefs.privacyMode}
+              onSelectedChange={(nextValue) => void handleUpdatePref('privacyMode', nextValue)}
             />
-          </Pressable>
-        ))}
-
-        <Separator className="my-1" />
-
-        <View className="flex-row items-center justify-between gap-3">
-          <View className="flex-1">
-            <Text className="text-sm font-semibold text-foreground">Privacy Mode</Text>
-            <Text className="font-normal text-xs text-muted">Mask dollar and PnL amounts as $••••</Text>
           </View>
-          <Switch
-            accessibilityLabel="Toggle Privacy Mode"
-            isSelected={widgetPrefs.privacyMode}
-            onSelectedChange={(nextValue) => void handleUpdatePref('privacyMode', nextValue)}
-          />
-        </View>
+        </Card>
       </View>
 
+      {/* Pin Button outside the box */}
       <Button isDisabled={isPinning} onPress={() => void handlePinWidget()} size="md" variant="primary">
         <View className="flex-row items-center gap-2">
           <DuotoneAddIcon color="#FFFFFF" size={18} />
           <Button.Label>{isPinning ? 'Requesting Pin...' : 'Pin Widget to Home Screen'}</Button.Label>
         </View>
       </Button>
-    </Card>
+    </View>
   )
 }

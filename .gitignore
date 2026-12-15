@@ -46,3 +46,5 @@ app-example
 /app/android
 plan.md
 /scripts
+.vercel
+.env*
