@@ -1,9 +1,11 @@
 import { HEALTH_THRESHOLDS } from '@/constants/thresholds'
 import type { RecentActivityItem } from '@/features/caretaker/data-access/use-wally-data'
 import type { HealthEvaluation } from '@/features/caretaker/types'
+import { detectTiltClusters } from '@/features/trades/trade-analytics-engine'
 import type {
   CryptoNewsItem,
   MarketPulseResponse,
+  NormalizedWalletTrade,
   TrendingPoolItem,
   WalletSummaryResponse,
 } from '@/services/proxy-client'
@@ -213,24 +215,36 @@ export function buildBagInsights(options: {
 
 export function buildTradeCoachReport(options: {
   activity: RecentActivityItem[]
+  trades?: NormalizedWalletTrade[]
   walletSummary: WalletSummaryResponse | null
   marketPulse: MarketPulseResponse | null
   evaluation: HealthEvaluation
   nowSec?: number
 }): TradeCoachReport {
-  const { activity, walletSummary, marketPulse, evaluation, nowSec = Math.floor(Date.now() / 1000) } = options
+  const { activity, trades, walletSummary, marketPulse, evaluation, nowSec = Math.floor(Date.now() / 1000) } = options
   const weekCutoff = nowSec - 7 * 86_400
 
-  const timestamps = activity
-    .map((item) => item.blockTime)
-    .filter((ts): ts is number => ts !== null && ts >= weekCutoff)
-    .sort((a, b) => b - a)
-
-  const txCount7d = timestamps.length
+  let txCount7d = 0
   let rapidBurstCount = 0
-  for (let i = 0; i < timestamps.length - 1; i += 1) {
-    if (timestamps[i]! - timestamps[i + 1]! <= 900) {
-      rapidBurstCount += 1
+
+  if (trades && trades.length > 0) {
+    const recentTrades = trades.filter((t) => {
+      const sec = Math.floor(Date.parse(t.timestamp) / 1000)
+      return Number.isFinite(sec) && sec >= weekCutoff
+    })
+    txCount7d = recentTrades.length
+    rapidBurstCount = detectTiltClusters(recentTrades).clusters.length
+  } else {
+    const timestamps = activity
+      .map((item) => item.blockTime)
+      .filter((ts): ts is number => ts !== null && ts >= weekCutoff)
+      .sort((a, b) => b - a)
+
+    txCount7d = timestamps.length
+    for (let i = 0; i < timestamps.length - 1; i += 1) {
+      if (timestamps[i]! - timestamps[i + 1]! <= 900) {
+        rapidBurstCount += 1
+      }
     }
   }
 

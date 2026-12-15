@@ -516,4 +516,146 @@ describe('wally-proxy', () => {
       relatedCoinIds: ['solana'],
     })
   })
+
+  it('GET /wallet-trades validates address, from/to pairing, and 30-day window', async () => {
+    const badAddr = await handleRequest(
+      new Request('https://proxy.test/wallet-trades?address=bad-addr'),
+      baseEnv,
+    )
+    expect(badAddr.status).toBe(400)
+
+    const onlyFrom = await handleRequest(
+      new Request(`https://proxy.test/wallet-trades?address=${VALID_WALLET}&from=2026-12-01`),
+      baseEnv,
+    )
+    expect(onlyFrom.status).toBe(400)
+
+    const over30d = await handleRequest(
+      new Request(
+        `https://proxy.test/wallet-trades?address=${VALID_WALLET}&from=2026-10-01&to=2026-12-01`,
+      ),
+      baseEnv,
+    )
+    expect(over30d.status).toBe(400)
+  })
+
+  it('GET /wallet-trades normalizes trades, enriches via tokens/multi, and returns nextCursor', async () => {
+    const fetcher = vi.fn<typeof fetch>(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.includes('/wallets/') && url.includes('/trades')) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 'trade-1',
+                type: 'trade',
+                attributes: {
+                  tx_hash: '5xTxHash1111111111111111111111111111111111111',
+                  block_number: 310000000,
+                  block_timestamp: '2026-12-15T10:00:00Z',
+                  kind: 'buy',
+                  volume_in_usd: '250.5',
+                  from_token_address: VALID_WALLET,
+                  to_token_address: VALID_MINT,
+                  from_token_amount: '1.25',
+                  to_token_amount: '250.5',
+                  price_from_in_usd: '200.4',
+                  price_to_in_usd: '1.0',
+                },
+                relationships: {
+                  pool: { data: { id: 'solana_PoolAddr111', type: 'pool' } },
+                  dex: { data: { id: 'raydium', type: 'dex' } },
+                },
+              },
+            ],
+            meta: { next_cursor: 'cursor-page-2' },
+          }),
+          { status: 200 },
+        )
+      }
+
+      if (url.includes('/tokens/multi/')) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: `solana_${VALID_WALLET}`,
+                type: 'token',
+                attributes: {
+                  address: VALID_WALLET,
+                  name: 'Wrapped SOL',
+                  symbol: 'SOL',
+                  image_url: 'https://assets.coingecko.com/sol.png',
+                  price_usd: '210.0',
+                  total_reserve_in_usd: '90000000',
+                },
+              },
+              {
+                id: `solana_${VALID_MINT}`,
+                type: 'token',
+                attributes: {
+                  address: VALID_MINT,
+                  name: 'USD Coin',
+                  symbol: 'USDC',
+                  image_url: 'https://assets.coingecko.com/usdc.png',
+                  price_usd: '1.0',
+                  total_reserve_in_usd: '50000000',
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        )
+      }
+
+      return new Response('Not found', { status: 404 })
+    })
+
+    const res = await handleRequest(
+      new Request(`https://proxy.test/wallet-trades?address=${VALID_WALLET}&per_page=25`),
+      baseEnv,
+      fetcher,
+    )
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as {
+      address: string
+      nextCursor: string | null
+      trades: Array<Record<string, unknown>>
+      attribution: string
+    }
+    expect(json.address).toBe(VALID_WALLET)
+    expect(json.nextCursor).toBe('cursor-page-2')
+    expect(json.attribution).toBe('Powered by CoinGecko')
+    expect(json.trades).toHaveLength(1)
+    expect(json.trades[0]).toMatchObject({
+      id: 'trade-1',
+      kind: 'buy',
+      dex: 'Raydium',
+      poolAddress: 'PoolAddr111',
+      volumeUsd: 250.5,
+      fromToken: {
+        mint: VALID_WALLET,
+        symbol: 'SOL',
+        currentPriceUsd: 210,
+      },
+      toToken: {
+        mint: VALID_MINT,
+        symbol: 'USDC',
+        reserveUsd: 50000000,
+      },
+    })
+  })
+
+  it('GET /wallet-trades returns empty trades list on upstream 404', async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response('Not found', { status: 404 }))
+    const res = await handleRequest(
+      new Request(`https://proxy.test/wallet-trades?address=${VALID_WALLET}`),
+      baseEnv,
+      fetcher,
+    )
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { trades: unknown[]; nextCursor: string | null }
+    expect(json.trades).toEqual([])
+    expect(json.nextCursor).toBeNull()
+  })
 })

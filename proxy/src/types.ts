@@ -46,6 +46,21 @@ export interface WalletHolding {
   valueUsd: number
   priceChange24h: number
   liquidityUsd: number
+  realizedPnlUsd?: number
+  unrealizedPnlUsd?: number
+  totalBuyUsd?: number
+  totalSellUsd?: number
+}
+
+export interface TokenPnlItem {
+  mint: string
+  symbol?: string
+  realizedPnlUsd: number
+  unrealizedPnlUsd: number
+  totalBuyUsd: number
+  totalSellUsd: number
+  buyCount?: number
+  sellCount?: number
 }
 
 export interface WalletSummaryResponse {
@@ -54,8 +69,42 @@ export interface WalletSummaryResponse {
   totalHoldings: number
   realizedPnlUsd: number
   unrealizedPnlUsd: number
+  totalTokensTraded?: number
+  tokenPnl?: TokenPnlItem[]
   holdings: WalletHolding[]
   lastUpdatedAt: string
+  attribution: string
+}
+
+export interface TradeTokenLeg {
+  mint: string
+  symbol: string
+  name: string
+  imageUrl: string | null
+  amount: number
+  executionPriceUsd: number | null
+  currentPriceUsd: number | null
+  reserveUsd: number | null
+}
+
+export interface NormalizedWalletTrade {
+  id: string
+  txHash: string
+  blockNumber: number
+  timestamp: string
+  kind: 'buy' | 'sell'
+  poolAddress: string
+  dex: string
+  volumeUsd: number
+  fromToken: TradeTokenLeg
+  toToken: TradeTokenLeg
+  isAnomalous?: boolean
+}
+
+export interface WalletTradesResponse {
+  address: string
+  trades: NormalizedWalletTrade[]
+  nextCursor: string | null
   attribution: string
 }
 

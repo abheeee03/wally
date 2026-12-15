@@ -27,6 +27,13 @@ export default function WalletLayout() {
         }}
       />
       <Stack.Screen
+        name="trades"
+        options={{
+          headerShown: false,
+          title: 'My Trades',
+        }}
+      />
+      <Stack.Screen
         name="portfolio"
         options={{
           headerTitle: () => (

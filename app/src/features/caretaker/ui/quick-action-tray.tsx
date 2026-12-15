@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { useEffect, useRef } from 'react'
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native'
 import Animated, {
   cancelAnimation,
   Easing,
+  Extrapolation,
+  interpolate,
   useAnimatedStyle,
   useSharedValue,
-  withDelay,
   withRepeat,
   withSequence,
-  withSpring,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated'
 
 import { useCSSVariable } from 'uniwind'
@@ -18,6 +19,8 @@ import { DuotoneIcon, type DuotoneIconName, DuotoneRemoveIcon } from '@/componen
 import type { BriefSignalSummary } from '@/features/caretaker/brief-me'
 
 const DEFAULT_TRAY_HEIGHT = 148
+const OPEN_EASING = Easing.bezier(0.22, 1, 0.36, 1)
+const CLOSE_EASING = Easing.inOut(Easing.cubic)
 
 function PulseDot({ active, color }: { active: boolean; color: string }) {
   const ringScale = useSharedValue(1)
@@ -27,36 +30,32 @@ function PulseDot({ active, color }: { active: boolean; color: string }) {
     if (!active) {
       cancelAnimation(ringScale)
       cancelAnimation(ringOpacity)
-      ringScale.set(1)
-      ringOpacity.set(0.75)
+      ringScale.value = 1
+      ringOpacity.value = 0.75
       return
     }
 
-    ringScale.set(
-      withRepeat(
-        withSequence(
-          withTiming(1.9, { duration: 1100, easing: Easing.out(Easing.cubic) }),
-          withTiming(1, { duration: 0 }),
-        ),
-        -1,
-        false,
+    ringScale.value = withRepeat(
+      withSequence(
+        withTiming(1.9, { duration: 1100, easing: Easing.out(Easing.cubic) }),
+        withTiming(1, { duration: 0 }),
       ),
+      -1,
+      false,
     )
-    ringOpacity.set(
-      withRepeat(
-        withSequence(
-          withTiming(0, { duration: 1100, easing: Easing.out(Easing.cubic) }),
-          withTiming(0.75, { duration: 0 }),
-        ),
-        -1,
-        false,
+    ringOpacity.value = withRepeat(
+      withSequence(
+        withTiming(0, { duration: 1100, easing: Easing.out(Easing.cubic) }),
+        withTiming(0.75, { duration: 0 }),
       ),
+      -1,
+      false,
     )
   }, [active, ringOpacity, ringScale])
 
   const haloStyle = useAnimatedStyle(() => ({
-    opacity: ringOpacity.get(),
-    transform: [{ scale: ringScale.get() }],
+    opacity: ringOpacity.value,
+    transform: [{ scale: ringScale.value }],
   }))
 
   return (
@@ -85,7 +84,8 @@ function PulseDot({ active, color }: { active: boolean; color: string }) {
   )
 }
 
-function StaggeredActionButton({
+function ActionCard({
+  progress,
   visible,
   index,
   title,
@@ -100,6 +100,7 @@ function StaggeredActionButton({
   badgeText,
   onPress,
 }: {
+  progress: SharedValue<number>
   visible: boolean
   index: number
   title: string
@@ -114,71 +115,42 @@ function StaggeredActionButton({
   badgeText?: string
   onPress: () => void
 }) {
-  const opacity = useSharedValue(0)
-  const translateY = useSharedValue(10)
-  const scale = useSharedValue(0.95)
+  const pressScale = useSharedValue(1)
 
-  useEffect(() => {
-    cancelAnimation(opacity)
-    cancelAnimation(translateY)
-    cancelAnimation(scale)
+  const cardAnimStyle = useAnimatedStyle(() => {
+    const start = index * 0.08
+    const end = Math.min(1, start + 0.72)
+    const reveal = interpolate(progress.value, [start, end], [0, 1], Extrapolation.CLAMP)
 
-    if (visible) {
-      const delayMs = index * 32
-      opacity.set(withDelay(delayMs, withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic) })))
-      translateY.set(
-        withDelay(
-          delayMs,
-          withSpring(0, {
-            damping: 24,
-            stiffness: 320,
-            mass: 0.7,
-            overshootClamping: true,
-          }),
-        ),
-      )
-      scale.set(
-        withDelay(
-          delayMs,
-          withSpring(1, {
-            damping: 22,
-            stiffness: 320,
-            mass: 0.7,
-            overshootClamping: true,
-          }),
-        ),
-      )
-    } else {
-      opacity.set(withTiming(0, { duration: 120, easing: Easing.out(Easing.cubic) }))
-      translateY.set(withTiming(6, { duration: 120, easing: Easing.out(Easing.cubic) }))
-      scale.set(withTiming(0.96, { duration: 120, easing: Easing.out(Easing.cubic) }))
+    return {
+      opacity: reveal,
+      transform: [{ translateY: (1 - reveal) * 12 }, { scale: (0.95 + 0.05 * reveal) * pressScale.value }],
     }
-  }, [visible, index, opacity, translateY, scale])
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: opacity.get(),
-    transform: [{ translateY: translateY.get() }, { scale: scale.get() }],
-  }))
+  })
 
   const [primaryColor, defaultBorderColor] = useCSSVariable(['--surface', '--border']) as [string, string]
-  const bgColor = primaryColor
   const borderColor = isPrimary ? (isDark ? `${accentColor}66` : `${accentColor}55`) : defaultBorderColor
 
   return (
-    <Animated.View className="flex-1" style={animatedStyle}>
+    <Animated.View className="flex-1" style={cardAnimStyle}>
       <Pressable
         accessibilityLabel={`${title} quick action`}
         accessibilityRole="button"
         disabled={isBusy}
         onPress={onPress}
+        onPressIn={() => {
+          pressScale.value = withTiming(0.96, { duration: 90, easing: Easing.out(Easing.cubic) })
+        }}
+        onPressOut={() => {
+          pressScale.value = withTiming(1, { duration: 150, easing: Easing.out(Easing.cubic) })
+        }}
         style={({ pressed }) => [
           styles.actionCard,
           {
-            backgroundColor: bgColor,
+            backgroundColor: primaryColor,
             borderColor,
             borderStyle: isPrimary ? 'solid' : 'dashed',
-            opacity: pressed ? 0.82 : 1,
-            transform: [{ scale: pressed ? 0.97 : 1 }],
+            opacity: pressed ? 0.88 : 1,
           },
         ]}
       >
@@ -238,11 +210,10 @@ export function QuickActionTray({
   isDark,
   isScanning,
   briefSignal,
-  emptyCount,
-  reclaimableSol,
+  recentTradeCount = 0,
   fearAndGreedValue,
   onPressBriefMe,
-  onPressSweepRent,
+  onPressMyTrades,
   onPressMarketPulse,
   onClose,
 }: {
@@ -250,89 +221,61 @@ export function QuickActionTray({
   isDark: boolean
   isScanning: boolean
   briefSignal: BriefSignalSummary
-  emptyCount: number
-  reclaimableSol: number
+  recentTradeCount?: number
   fearAndGreedValue: number | null
   onPressBriefMe: () => void
-  onPressSweepRent: () => void
+  onPressMyTrades: () => void
   onPressMarketPulse: () => void
   onClose: () => void
 }) {
-  const [measuredHeight, setMeasuredHeight] = useState(DEFAULT_TRAY_HEIGHT)
-  const containerHeight = useSharedValue(0)
-  const containerOpacity = useSharedValue(0)
-  const containerTranslateY = useSharedValue(-6)
+  const measuredHeight = useSharedValue(DEFAULT_TRAY_HEIGHT)
+  const progress = useSharedValue(visible ? 1 : 0)
+  const prevVisibleRef = useRef(visible)
 
   useEffect(() => {
-    cancelAnimation(containerHeight)
-    cancelAnimation(containerOpacity)
-    cancelAnimation(containerTranslateY)
+    if (prevVisibleRef.current === visible) return
+    prevVisibleRef.current = visible
 
+    cancelAnimation(progress)
     if (visible) {
-      containerHeight.set(
-        withTiming(measuredHeight, {
-          duration: 210,
-          easing: Easing.out(Easing.cubic),
-        }),
-      )
-      containerOpacity.set(
-        withTiming(1, {
-          duration: 180,
-          easing: Easing.out(Easing.cubic),
-        }),
-      )
-      containerTranslateY.set(
-        withTiming(0, {
-          duration: 210,
-          easing: Easing.out(Easing.cubic),
-        }),
-      )
+      progress.value = withTiming(1, { duration: 280, easing: OPEN_EASING })
     } else {
-      containerHeight.set(
-        withTiming(0, {
-          duration: 170,
-          easing: Easing.inOut(Easing.cubic),
-        }),
-      )
-      containerOpacity.set(
-        withTiming(0, {
-          duration: 130,
-          easing: Easing.out(Easing.cubic),
-        }),
-      )
-      containerTranslateY.set(
-        withTiming(-6, {
-          duration: 170,
-          easing: Easing.inOut(Easing.cubic),
-        }),
-      )
+      progress.value = withTiming(0, { duration: 200, easing: CLOSE_EASING })
     }
-  }, [visible, measuredHeight, containerHeight, containerOpacity, containerTranslateY])
+  }, [visible, progress])
+
+  function handleContentLayout(e: LayoutChangeEvent) {
+    const next = Math.ceil(e.nativeEvent.layout.height)
+    if (next > 40) {
+      measuredHeight.value = next
+    }
+  }
 
   const trayAnimatedStyle = useAnimatedStyle(() => ({
-    height: Math.max(0, containerHeight.get()),
-    opacity: containerOpacity.get(),
-    transform: [{ translateY: containerTranslateY.get() }],
+    height: Math.max(0, measuredHeight.value * progress.value),
+    opacity: interpolate(progress.value, [0, 0.25, 1], [0, 1, 1], Extrapolation.CLAMP),
     overflow: 'hidden',
+  }))
+
+  const headerAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.value, [0.1, 0.65], [0, 1], Extrapolation.CLAMP),
+    transform: [{ translateY: interpolate(progress.value, [0, 0.65], [-4, 0], Extrapolation.CLAMP) }],
   }))
 
   const accentColor = useCSSVariable('--accent') as string
   const briefAccent = briefSignal.hasRisk ? '#F59E0B' : accentColor
   const pulseColor = briefSignal.hasRisk ? '#EF4444' : accentColor
-  const hasRent = emptyCount > 0
+  const hasTrades = recentTradeCount > 0
 
   return (
-    <Animated.View pointerEvents={visible ? 'auto' : 'none'} style={trayAnimatedStyle}>
-      <View
-        className="px-4 pb-3 pt-1"
-        onLayout={(e) => {
-          const next = Math.ceil(e.nativeEvent.layout.height)
-          if (visible && next > 40 && Math.abs(next - measuredHeight) > 2) {
-            setMeasuredHeight(next)
-          }
-        }}
-      >
-        <View className="mb-2 flex-row items-center justify-between px-0.5">
+    <Animated.View
+      accessibilityElementsHidden={!visible}
+      importantForAccessibility={visible ? 'yes' : 'no-hide-descendants'}
+      pointerEvents={visible ? 'auto' : 'none'}
+      style={trayAnimatedStyle}
+    >
+      <View className="px-4 pb-3 pt-1" onLayout={handleContentLayout} style={styles.innerContent}>
+        <Animated.View className="mb-2 flex-row items-center justify-between px-0.5" style={headerAnimatedStyle}>
           <Text className="text-xs font-bold tracking-wide" style={{ color: isDark ? '#94A3B8' : '#475569' }}>
             choose action
           </Text>
@@ -346,10 +289,10 @@ export function QuickActionTray({
           >
             <DuotoneRemoveIcon color={isDark ? '#71717A' : '#64748B'} size={18} />
           </Pressable>
-        </View>
+        </Animated.View>
 
         <View className="flex-row" style={{ gap: 10 }}>
-          <StaggeredActionButton
+          <ActionCard
             accentColor={briefAccent}
             icon={briefSignal.hasRisk ? 'alerts' : 'featured'}
             index={0}
@@ -357,6 +300,7 @@ export function QuickActionTray({
             isDark={isDark}
             isPrimary
             onPress={onPressBriefMe}
+            progress={progress}
             pulseColor={pulseColor}
             showPulseDot={briefSignal.hasFreshInsightOrRisk}
             subtitle={briefSignal.buttonSublabel}
@@ -364,22 +308,23 @@ export function QuickActionTray({
             visible={visible}
           />
 
-          <StaggeredActionButton
-            accentColor={hasRent ? '#10B981' : accentColor}
-            badgeText={hasRent ? `+${reclaimableSol.toFixed(3)}` : 'Check-In'}
-            icon="instant"
+          <ActionCard
+            accentColor={accentColor}
+            badgeText={hasTrades ? `${recentTradeCount} swaps` : 'Desk'}
+            icon="wallet"
             index={1}
             isDark={isDark}
-            isPrimary={hasRent}
-            onPress={onPressSweepRent}
-            pulseColor="#10B981"
-            showPulseDot={hasRent}
-            subtitle={hasRent ? `${emptyCount} empty ATAs` : 'Zero rent stuck'}
-            title="Sweep Rent"
+            isPrimary
+            onPress={onPressMyTrades}
+            progress={progress}
+            pulseColor={accentColor}
+            showPulseDot={hasTrades}
+            subtitle="Swaps & PnL"
+            title="My Trades"
             visible={visible}
           />
 
-          <StaggeredActionButton
+          <ActionCard
             accentColor={accentColor}
             badgeText={fearAndGreedValue !== null ? `F&G ${fearAndGreedValue}` : 'Live'}
             icon="compass"
@@ -387,6 +332,7 @@ export function QuickActionTray({
             isDark={isDark}
             isPrimary
             onPress={onPressMarketPulse}
+            progress={progress}
             subtitle="Pulse & vitals"
             title="Overview"
             visible={visible}
@@ -398,6 +344,12 @@ export function QuickActionTray({
 }
 
 const styles = StyleSheet.create({
+  innerContent: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+  },
   actionCard: {
     borderRadius: 20,
     borderWidth: 1,

@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react'
 import { AppState } from 'react-native'
 
 import { $demoWalletEnabled, DEMO_TRENCH_WALLET_ADDRESS } from '@/features/caretaker/demo-wallet'
+import { clearDialogueMemory } from '@/features/caretaker/wally-dialogue'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { getAlertPrefs, getLocalDateKey, setAlertPrefs, updateAlertState } from '@/features/notifications/alert-state'
 import {
@@ -179,6 +180,7 @@ export function NotificationLifecycleBridge() {
     if (hadActiveSessionRef.current) {
       hadActiveSessionRef.current = false
       void clearAllNotificationsOnDisconnect()
+      void clearDialogueMemory()
       void pauseBackgroundGuardTask()
     }
   }, [activeAddress, connectedAddress, isDemoEnabled, account?.label, cluster.url])

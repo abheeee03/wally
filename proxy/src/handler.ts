@@ -12,6 +12,7 @@ import { handleNews } from './routes/news.js'
 import { handleRpc } from './routes/rpc.js'
 import { handleTokenAudit } from './routes/token-audit.js'
 import { handleWalletSummary } from './routes/wallet-summary.js'
+import { handleWalletTrades } from './routes/wallet-trades.js'
 
 function normalizePathname(pathname: string): string {
   const withoutApiPrefix = pathname.startsWith('/api/')
@@ -59,6 +60,10 @@ export async function handleRequest(
       return await handleWalletSummary(request, env, corsHeaders, fetcher)
     }
 
+    if (request.method === 'GET' && pathname === '/wallet-trades') {
+      return await handleWalletTrades(request, env, corsHeaders, fetcher)
+    }
+
     if (request.method === 'GET' && pathname === '/market-pulse') {
       return await handleMarketPulse(env, corsHeaders, fetcher)
     }
@@ -88,6 +93,7 @@ export async function handleRequest(
     if (
       pathname === '/health' ||
       pathname === '/wallet-summary' ||
+      pathname === '/wallet-trades' ||
       pathname === '/market-pulse' ||
       pathname === '/news' ||
       pathname === '/token-audit' ||

@@ -27,6 +27,7 @@ import {
   useMarketPulse,
   useRentScan,
   useWalletSummary,
+  useWalletTrades,
 } from '@/features/caretaker/data-access/use-wally-data'
 import { $demoWalletEnabled, DEMO_TRENCH_WALLET_ADDRESS } from '@/features/caretaker/demo-wallet'
 import { evaluateWalletHealth } from '@/features/caretaker/health-engine'
@@ -55,7 +56,19 @@ import {
   resolveWallyAnimation,
   type WallyAnimationName,
 } from '@/features/caretaker/wally-animation'
-import { getFearGreedBand, pickWallyLine, WALLY_DIALOGUE } from '@/features/caretaker/wally-dialogue'
+import {
+  getWallyMessagePool,
+  getWallyProactiveMessage,
+  getWallyReactionMessage,
+  loadDialogueMemory,
+  mapExpressionToMood,
+  recordDialogueOpen,
+  WALLY_DIALOGUE,
+  type WallyDialogueContext,
+  type WallyDialogueMemory,
+  type WallyMessage,
+} from '@/features/caretaker/wally-dialogue'
+import { $arcUnlocked } from '@/features/caretaker/wally-appearance'
 import type { WallyMotionReaction } from '@/hooks/useGyroTilt'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { useCSSVariable, useUniwind } from 'uniwind'
@@ -233,6 +246,7 @@ export function CompanionDashboard({
   const { playTapSound, playCelebrateSound, playChirpSound } = useWallyAudio()
 
   const isDemoEnabled = useStore($demoWalletEnabled)
+  const arcUnlocked = useStore($arcUnlocked)
   const isCelebrating = useStore($isCelebrating)
   const latestBriefReadout = useStore($latestBriefReadout)
   const briefIndex = useStore($briefIndex)
@@ -250,9 +264,17 @@ export function CompanionDashboard({
   const [preferTapTrigger, setPreferTapTrigger] = useState(false)
   const [refreshEpoch, setRefreshEpoch] = useState(0)
   const [isCheckingIn, setIsCheckingIn] = useState(false)
+  const [checkedInToday, setCheckedInToday] = useState(false)
   const [stateCycleTick, setStateCycleTick] = useState(0)
   const [headlineShownForKey, setHeadlineShownForKey] = useState<string | null>(null)
+  const [dialogueMemory, setDialogueMemory] = useState<WallyDialogueMemory | null>(null)
+  const [reactionMessage, setReactionMessage] = useState<{ msg: WallyMessage; nonce: number } | null>(null)
+  const [poolCycleIndex, setPoolCycleIndex] = useState<number | null>(null)
+  const [secondBeatVisible, setSecondBeatVisible] = useState(false)
   const briefNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const beatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const tapTimestampsRef = useRef<number[]>([])
+  const prevMotionReactionRef = useRef<WallyMotionReaction>(null)
 
   const wiggleRotate = useSharedValue(0)
   const wiggleScale = useSharedValue(1)
@@ -290,12 +312,13 @@ export function CompanionDashboard({
 
   const { data: skrDomain } = useGetPrimarySkrDomain((account?.address ?? DEMO_TRENCH_WALLET_ADDRESS) as never)
   const displayName = account
-    ? (skrDomain ?? account.label ?? ellipsify(account.address))
+    ? (skrDomain ?? ellipsify(account.address))
     : isDemoEnabled
       ? 'Trencher'
       : 'fren'
 
   const walletSummaryQuery = useWalletSummary(readAddress)
+  const walletTradesQuery = useWalletTrades(readAddress, { perPage: 20 })
   const marketPulseQuery = useMarketPulse()
   const rentScanQuery = useRentScan(connectedAddress)
   const newsQuery = useCryptoNews(null, 8)
@@ -413,7 +436,21 @@ export function CompanionDashboard({
     return autoStateTrigger
   }, [showQuickActions, isBriefScanning, preferTapTrigger, tapState, activeChip, chipTrigger, autoStateTrigger])
 
+  function playSfx(sfx?: WallyMessage['sfx']) {
+    if (sfx === 'celebrate') {
+      playCelebrateSound()
+    } else if (sfx === 'chirp' || sfx === 'alert') {
+      playChirpSound()
+    } else if (sfx === 'tap') {
+      playTapSound()
+    }
+  }
+
   function triggerPetQuipReaction() {
+    const now = Date.now()
+    const recent = [...tapTimestampsRef.current.filter((t) => now - t <= 2000), now]
+    tapTimestampsRef.current = recent
+
     const nextCount = (tapState?.count ?? 0) + 1
     setActiveChip(null)
     setTapState({
@@ -421,11 +458,58 @@ export function CompanionDashboard({
       trigger: { name: pickCompanionTapReaction(nextCount), nonce: nextCount },
     })
     setPreferTapTrigger(true)
+
+    if (recent.length >= 4) {
+      const spamMsg = getWallyReactionMessage('tap_spam')
+      setReactionMessage({ msg: spamMsg, nonce: nextCount })
+      triggerMoodHaptic('alert')
+      playSfx(spamMsg.sfx)
+      return
+    }
+
+    if (messagePool.length > 0 && poolCycleIndex !== null) {
+      const nextIdx = (poolCycleIndex + 1) % messagePool.length
+      setPoolCycleIndex(nextIdx)
+      setReactionMessage(null)
+      triggerTapHaptic()
+      playSfx(messagePool[nextIdx]?.sfx ?? 'tap')
+      return
+    }
+
+    if (messagePool.length > 1) {
+      setPoolCycleIndex(1)
+      setReactionMessage(null)
+      triggerTapHaptic()
+      playSfx(messagePool[1]?.sfx ?? 'tap')
+      return
+    }
+
+    const tapMsg = getWallyReactionMessage('tap')
+    setReactionMessage({ msg: tapMsg, nonce: nextCount })
     triggerTapHaptic()
-    playTapSound()
+    playSfx(tapMsg.sfx)
   }
 
   function handleTapWally() {
+    const now = Date.now()
+    const recent = [...tapTimestampsRef.current.filter((t) => now - t <= 2000), now]
+    tapTimestampsRef.current = recent
+
+    if (recent.length >= 4) {
+      const nextCount = (tapState?.count ?? 0) + 1
+      const spamMsg = getWallyReactionMessage('tap_spam')
+      setShowQuickActions(false)
+      setTapState({
+        count: nextCount,
+        trigger: { name: 'Wally_Shake_Mad', nonce: nextCount },
+      })
+      setPreferTapTrigger(true)
+      setReactionMessage({ msg: spamMsg, nonce: nextCount })
+      triggerMoodHaptic('alert')
+      playSfx(spamMsg.sfx)
+      return
+    }
+
     const nextOpen = !showQuickActions
     setShowQuickActions(nextOpen)
     setPreferTapTrigger(false)
@@ -466,10 +550,11 @@ export function CompanionDashboard({
     }, 550)
   }
 
-  function handlePressSweepRentAction() {
-    triggerChipHaptic()
+  function handlePressMyTrades() {
+    triggerTapHaptic()
+    playTapSound()
     setShowQuickActions(false)
-    setDetailSheetMode('rent')
+    router.push('./trades')
   }
 
   function handlePressMarketPulseAction() {
@@ -538,6 +623,13 @@ export function CompanionDashboard({
       })
       triggerCelebration()
       playCelebrateSound()
+      setReactionMessage({
+        msg: getWallyReactionMessage('sweep_done', {
+          reclaimableSol,
+          reclaimableCount: emptyAccounts.length,
+        }),
+        nonce: Date.now(),
+      })
       setDetailSheetMode(null)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['wally-rent-scan'] }),
@@ -680,27 +772,152 @@ export function CompanionDashboard({
     fearAndGreed,
   ])
 
+  // Load and record dialogue memory on open / wallet switch
+  useEffect(() => {
+    setReactionMessage(null)
+    setPoolCycleIndex(null)
+    void loadDialogueMemory()
+      .then((mem) => setDialogueMemory(mem))
+      .catch(() => {})
+  }, [readAddress])
+
+  useEffect(() => {
+    if (!isInitialDataReady || !readAddress) return
+    const topHolding = [...(walletSummaryQuery.data?.holdings ?? [])].sort((a, b) => b.valueUsd - a.valueUsd)[0]
+    void recordDialogueOpen({
+      healthScore: evaluation.score,
+      topSymbol: topHolding?.symbol,
+    })
+      .then((mem) => setDialogueMemory(mem))
+      .catch(() => {})
+  }, [isInitialDataReady, readAddress, evaluation.score, walletSummaryQuery.data?.holdings])
+
+  // Trigger sensory reaction dialogue + sfx when gyro detects shake or tilt
+  useEffect(() => {
+    if (prevMotionReactionRef.current === motionReaction) return
+    prevMotionReactionRef.current = motionReaction
+    if (motionReaction === 'Wally_Shake_Mad') {
+      const msg = getWallyReactionMessage('shake')
+      setReactionMessage({ msg, nonce: Date.now() })
+      triggerMoodHaptic('alert')
+      playSfx(msg.sfx)
+    } else if (motionReaction === 'Wally_Tilt_Left' || motionReaction === 'Wally_Tilt_Right') {
+      const msg = getWallyReactionMessage('tilt')
+      setReactionMessage({ msg, nonce: Date.now() })
+      triggerTapHaptic()
+      playSfx(msg.sfx)
+    }
+  }, [motionReaction])
+
   // Refresh local alert snapshot whenever user inspects live data so Wally never nags about viewed state
   useEffect(() => {
     if (!isInitialDataReady || !readAddress) return
 
-    void updateAlertState((prevState) =>
-      buildOpenedSnapshot({
+    void updateAlertState((prevState) => {
+      setCheckedInToday(prevState.streakDays > 0 && prevState.lastOpenedDateKey !== null)
+      return buildOpenedSnapshot({
         address: readAddress,
         prevState,
         walletSummary: walletSummaryQuery.data ?? null,
         rentScan: rentScanQuery.data ?? null,
         articles: newsQuery.data?.articles ?? [],
-      }),
-    )
+      })
+    })
       .then(() => syncDailyCheckInSchedule())
       .catch(() => {})
   }, [isInitialDataReady, readAddress, walletSummaryQuery.data, rentScanQuery.data, newsQuery.data?.articles])
 
+  const dialogueContext = useMemo<WallyDialogueContext>(() => {
+    const holdings = walletSummaryQuery.data?.holdings ?? []
+    const worstThin = evaluation.thinLiquidityHoldings[0]
+    const worstDrawdownPct =
+      totalUsd > 0 && unrealizedPnl < 0 ? (unrealizedPnl / totalUsd) * 100 : undefined
+    const concentrated = evaluation.concentratedHoldings[0]
+    const topHolding = [...holdings].sort((a, b) => b.valueUsd - a.valueUsd)[0]
+    const topMover = [...holdings]
+      .filter((h) => h.valueUsd >= 5 && Number.isFinite(h.priceChange24h))
+      .sort((a, b) => Math.abs(b.priceChange24h) - Math.abs(a.priceChange24h))[0]
+    const trendingPools = marketPulseQuery.data?.trendingPools ?? []
+    const topPool = [...trendingPools].sort((a, b) => Math.abs(b.priceChange24h) - Math.abs(a.priceChange24h))[0]
+    const hotTrendingCount = trendingPools.filter((p) => p.priceChange24h >= 25).length
+    const hoursSinceLastOpen = dialogueMemory?.lastOpenedAt
+      ? (Date.now() - dialogueMemory.lastOpenedAt) / (1000 * 60 * 60)
+      : undefined
+    const newTopSymbol =
+      topHolding &&
+      dialogueMemory?.lastTopSymbol &&
+      topHolding.symbol !== dialogueMemory.lastTopSymbol
+        ? topHolding.symbol
+        : undefined
+
+    return {
+      healthScore: evaluation.score,
+      prevHealthScore: dialogueMemory?.lastHealthScore,
+      worstThinPool: worstThin ? { symbol: worstThin.symbol, liquidityUsd: worstThin.liquidityUsd } : undefined,
+      worstDrawdown:
+        typeof worstDrawdownPct === 'number' && worstDrawdownPct <= -20 && topHolding
+          ? { symbol: topHolding.symbol, pnlPct: worstDrawdownPct }
+          : undefined,
+      topConcentration:
+        concentrated && totalUsd > 0
+          ? { symbol: concentrated.symbol, sharePct: (concentrated.valueUsd / totalUsd) * 100 }
+          : undefined,
+      topBagMover: topMover ? { symbol: topMover.symbol, change24h: topMover.priceChange24h } : undefined,
+      topTrending: topPool
+        ? {
+            symbol: topPool.baseTokenSymbol ?? topPool.name,
+            change24h: topPool.priceChange24h,
+            liquidityUsd: topPool.liquidityUsd,
+          }
+        : undefined,
+      hotTrendingCount,
+      deadDustCount: evaluation.deadDustHoldings.length,
+      salvageDustCount: evaluation.salvageableDustHoldings.length,
+      reclaimableSol,
+      reclaimableCount: emptyCount,
+      fearGreed: fearAndGreed?.value ?? 50,
+      checkedInToday,
+      hourOfDay: new Date().getHours(),
+      hoursSinceLastOpen,
+      opensLast10Min: Math.max(1, dialogueMemory?.recentOpenTimestamps.length ?? 1),
+      newTopSymbol,
+      userName: account ? (skrDomain ?? 'bro') : 'bro',
+      isSeekerVerified: arcUnlocked,
+      isDemoMode: !account && isDemoEnabled,
+    }
+  }, [
+    walletSummaryQuery.data?.holdings,
+    evaluation,
+    totalUsd,
+    unrealizedPnl,
+    marketPulseQuery.data?.trendingPools,
+    dialogueMemory,
+    reclaimableSol,
+    emptyCount,
+    fearAndGreed?.value,
+    checkedInToday,
+    skrDomain,
+    account,
+    arcUnlocked,
+    isDemoEnabled,
+  ])
+
+  const proactiveMessage = useMemo(() => {
+    if (!isInitialDataReady) return null
+    return getWallyProactiveMessage(dialogueContext)
+    // Re-evaluate only on explicit refresh, wallet switch, or readiness transition
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isInitialDataReady, readAddress, refreshEpoch])
+
+  const messagePool = useMemo(() => {
+    if (!isInitialDataReady) return []
+    return getWallyMessagePool(dialogueContext, 6)
+  }, [isInitialDataReady, dialogueContext])
+
   const wallyGreeting = useMemo(() => {
     if (account) {
-      if (skrDomain || account.label) {
-        return WALLY_DIALOGUE.greeting.withDomain.replace('{name}', skrDomain ?? account.label ?? displayName)
+      if (skrDomain) {
+        return WALLY_DIALOGUE.greeting.withDomain.replace('{name}', skrDomain)
       }
       return WALLY_DIALOGUE.greeting.default
     }
@@ -708,7 +925,7 @@ export function CompanionDashboard({
       return WALLY_DIALOGUE.greeting.demo
     }
     return WALLY_DIALOGUE.greeting.default
-  }, [account, skrDomain, displayName, isDemoEnabled])
+  }, [account, skrDomain, isDemoEnabled])
 
   const briefSignal = useMemo(
     () =>
@@ -721,29 +938,36 @@ export function CompanionDashboard({
   )
 
   const wallyDialogueLine = useMemo((): {
-    headline: string
-    subtext: string
+    lines: string[]
     tagLabel: string | null
     canDismiss: boolean
     triggerKey: string
+    moodOverride?: WallyMood
+    suggestedAction?: WallyMessage['suggestedAction']
   } => {
     if (motionReaction === 'Wally_Shake_Mad') {
+      const msg = reactionMessage?.msg.ruleId === 'reaction_shake'
+        ? reactionMessage.msg
+        : getWallyReactionMessage('shake')
       return {
-        headline: 'Whoa!! Easy fren!',
-        subtext: 'Quit shaking me—my market circuits are spinning!',
+        lines: msg.lines,
         tagLabel: 'Shaking',
         canDismiss: false,
-        triggerKey: 'motion:shake',
+        triggerKey: `motion:shake:${reactionMessage?.nonce ?? 0}`,
+        moodOverride: mapExpressionToMood(msg.expression),
       }
     }
 
     if (motionReaction === 'Wally_Tilt_Left' || motionReaction === 'Wally_Tilt_Right') {
+      const msg = reactionMessage?.msg.ruleId === 'reaction_tilt'
+        ? reactionMessage.msg
+        : getWallyReactionMessage('tilt')
       return {
-        headline: 'Whoa, losing balance!',
-        subtext: 'Level me out before I drop your SOL!',
+        lines: msg.lines,
         tagLabel: motionReaction === 'Wally_Tilt_Right' ? 'Tilted Right' : 'Tilted Left',
         canDismiss: false,
-        triggerKey: `motion:${motionReaction}`,
+        triggerKey: `motion:${motionReaction}:${reactionMessage?.nonce ?? 0}`,
+        moodOverride: mapExpressionToMood(msg.expression),
       }
     }
 
@@ -754,8 +978,7 @@ export function CompanionDashboard({
         market_pulse: 'Market Pulse',
       }
       return {
-        headline: chipReply.headline,
-        subtext: chipReply.message,
+        lines: [chipReply.headline, chipReply.message],
         tagLabel: chipLabels[activeChip],
         canDismiss: true,
         triggerKey: `chip:${activeChip}:${chipReply.headline}`,
@@ -764,8 +987,7 @@ export function CompanionDashboard({
 
     if (isBriefScanning && latestBriefReadout) {
       return {
-        headline: latestBriefReadout.heroHeadline,
-        subtext: 'Scanning live market insights & bag liquidity...',
+        lines: [latestBriefReadout.heroHeadline, 'Scanning live market insights & bag liquidity...'],
         tagLabel: 'Scanning',
         canDismiss: false,
         triggerKey: `scan:${latestBriefReadout.id}`,
@@ -774,21 +996,44 @@ export function CompanionDashboard({
 
     if (showQuickActions) {
       return {
-        headline: 'What you wana do mate?',
-        subtext: briefSignal.hasRisk
-          ? 'I spotted risk in your bags—tap Roast Me below or tap me again.'
-          : 'Pick a quick action below, or tap me again for a quip.',
+        lines: [
+          'What you wana do mate?',
+          briefSignal.hasRisk
+            ? 'I spotted risk in your bags—tap Roast Me below or tap me again.'
+            : 'Pick a quick action below, or tap me again for a quip.',
+        ],
         tagLabel: 'Actions',
         canDismiss: false,
         triggerKey: 'quick-actions',
       }
     }
 
+    if (preferTapTrigger && reactionMessage) {
+      return {
+        lines: reactionMessage.msg.lines,
+        tagLabel: reactionMessage.msg.ruleId === 'reaction_sweep_done' ? 'Swept' : 'Wally',
+        canDismiss: true,
+        triggerKey: `reaction:${reactionMessage.msg.ruleId}:${reactionMessage.nonce}`,
+        moodOverride: mapExpressionToMood(reactionMessage.msg.expression),
+      }
+    }
+
+    if (preferTapTrigger && poolCycleIndex !== null && messagePool[poolCycleIndex]) {
+      const msg = messagePool[poolCycleIndex]!
+      return {
+        lines: msg.lines,
+        tagLabel: `${poolCycleIndex + 1}/${messagePool.length}`,
+        canDismiss: true,
+        triggerKey: `pool:${poolCycleIndex}:${msg.ruleId}`,
+        moodOverride: mapExpressionToMood(msg.expression),
+        suggestedAction: msg.suggestedAction,
+      }
+    }
+
     if (preferTapTrigger && tapState) {
       const quip = getTapQuip(tapState.count)
       return {
-        headline: quip.headline,
-        subtext: quip.message,
+        lines: [quip.headline, quip.message],
         tagLabel: 'Pet Quip',
         canDismiss: true,
         triggerKey: `pet:${tapState.count}`,
@@ -799,10 +1044,12 @@ export function CompanionDashboard({
       headlineShownForKey !== greetingKey && !latestBriefReadout && !showQuickActions && !isBriefScanning
     if (isGreetingPhase) {
       return {
-        headline: wallyGreeting,
-        subtext: isInitialDataReady
-          ? 'Tap me, tilt your phone, or ask a question below.'
-          : 'Syncing your Solana bags & live market telemetry...',
+        lines: [
+          wallyGreeting,
+          isInitialDataReady
+            ? 'Tap me, tilt your phone, or ask a question below.'
+            : 'Syncing your Solana bags & live market telemetry...',
+        ],
         tagLabel: null,
         canDismiss: false,
         triggerKey: `greet:${readAddress ?? 'anon'}:${refreshEpoch}`,
@@ -811,8 +1058,7 @@ export function CompanionDashboard({
 
     if (!isInitialDataReady) {
       return {
-        headline: 'Checking your wallet...',
-        subtext: 'Pulling live Solana balances, pool depth & Fear & Greed.',
+        lines: ['Checking your wallet...', 'Pulling live Solana balances, pool depth & Fear & Greed.'],
         tagLabel: 'Syncing',
         canDismiss: false,
         triggerKey: `sync:${readAddress ?? 'anon'}:${refreshEpoch}`,
@@ -821,120 +1067,51 @@ export function CompanionDashboard({
 
     if (latestBriefReadout) {
       return {
-        headline: latestBriefReadout.heroHeadline,
-        subtext: latestBriefReadout.heroSubtext,
+        lines: [latestBriefReadout.heroHeadline, latestBriefReadout.heroSubtext],
         tagLabel: latestBriefReadout.mode === 'roast' ? 'Roast Me' : 'Brief Me',
         canDismiss: false,
         triggerKey: `brief:${latestBriefReadout.id}:${latestBriefReadout.heroHeadline}`,
       }
     }
 
-    if (moodResult.mood === 'celebrating') {
-      const line = pickWallyLine(WALLY_DIALOGUE.celebrating, { sol: reclaimableSol.toFixed(3) }, refreshEpoch)
+    if (reactionMessage?.msg.ruleId === 'reaction_sweep_done') {
       return {
-        ...line,
-        tagLabel: 'Celebrating',
-        canDismiss: false,
-        triggerKey: `cel:${line.headline}`,
+        lines: reactionMessage.msg.lines,
+        tagLabel: 'Swept',
+        canDismiss: true,
+        triggerKey: `reaction:sweep_done:${reactionMessage.nonce}`,
+        moodOverride: mapExpressionToMood(reactionMessage.msg.expression),
       }
     }
 
-    const thinToken = evaluation.thinLiquidityHoldings[0]
-    if (thinToken) {
-      const line = pickWallyLine(
-        WALLY_DIALOGUE.risk.thinLiquidity,
-        { symbol: thinToken.symbol, liq: formatCompactUsd(thinToken.liquidityUsd) },
-        refreshEpoch,
-      )
+    if (proactiveMessage) {
       return {
-        ...line,
-        tagLabel: 'Thin Pool',
-        canDismiss: false,
-        triggerKey: `thin:${thinToken.symbol}:${line.headline}`,
-      }
-    }
-
-    const concentrated = evaluation.concentratedHoldings[0]
-    if (concentrated && totalUsd > 0) {
-      const pct = Math.round((concentrated.valueUsd / totalUsd) * 100)
-      const line = pickWallyLine(
-        WALLY_DIALOGUE.risk.highConcentration,
-        { symbol: concentrated.symbol, pct },
-        refreshEpoch,
-      )
-      return {
-        ...line,
-        tagLabel: 'Concentration',
-        canDismiss: false,
-        triggerKey: `conc:${concentrated.symbol}:${line.headline}`,
-      }
-    }
-
-    if (evaluation.flags.some((f) => f.code === 'HEAVY_DRAWDOWN')) {
-      const line = pickWallyLine(
-        WALLY_DIALOGUE.risk.heavyDrawdown,
-        { drawdown: formatCompactUsd(Math.abs(unrealizedPnl)) },
-        refreshEpoch,
-      )
-      return {
-        ...line,
-        tagLabel: 'Drawdown',
-        canDismiss: false,
-        triggerKey: `drawdown:${line.headline}`,
-      }
-    }
-
-    if (emptyCount > 0) {
-      const line = pickWallyLine(
-        WALLY_DIALOGUE.rent.found,
-        { count: emptyCount, sol: reclaimableSol.toFixed(3) },
-        refreshEpoch,
-      )
-      return {
-        ...line,
-        tagLabel: `${emptyCount} Empty ATAs`,
-        canDismiss: false,
-        triggerKey: `rent:${emptyCount}:${line.headline}`,
-      }
-    }
-
-    if (moodResult.mood === 'sleeping') {
-      const line = pickWallyLine(WALLY_DIALOGUE.sleeping, {}, refreshEpoch)
-      return {
-        ...line,
+        lines: proactiveMessage.lines,
         tagLabel: null,
         canDismiss: false,
-        triggerKey: `sleep:${line.headline}`,
+        triggerKey: `proactive:${proactiveMessage.ruleId}:${readAddress ?? 'anon'}:${refreshEpoch}`,
+        moodOverride: mapExpressionToMood(proactiveMessage.expression),
+        suggestedAction: proactiveMessage.suggestedAction,
       }
     }
 
-    if (fearAndGreed && evaluation.flags.some((f) => f.code === 'MARKET_VOLATILITY')) {
-      const band = getFearGreedBand(fearAndGreed.value)
-      const line = pickWallyLine(WALLY_DIALOGUE.market[band], { fg: fearAndGreed.value }, refreshEpoch)
-      return {
-        ...line,
-        tagLabel: `F&G ${fearAndGreed.value}`,
-        canDismiss: false,
-        triggerKey: `fg:${band}:${line.headline}`,
-      }
-    }
-
-    const line = pickWallyLine(WALLY_DIALOGUE.healthy, { score: evaluation.score }, refreshEpoch)
     return {
-      ...line,
+      lines: ['All sensors green.', 'Solana bags are synced and ready.'],
       tagLabel: null,
       canDismiss: false,
-      triggerKey: `healthy:${evaluation.score}:${line.headline}`,
+      triggerKey: `fallback:${readAddress ?? 'anon'}:${refreshEpoch}`,
     }
   }, [
     motionReaction,
+    reactionMessage,
     chipReply,
     activeChip,
     isBriefScanning,
     latestBriefReadout,
     showQuickActions,
-    briefSignal.hasRisk,
     preferTapTrigger,
+    poolCycleIndex,
+    messagePool,
     tapState,
     headlineShownForKey,
     greetingKey,
@@ -942,17 +1119,31 @@ export function CompanionDashboard({
     isInitialDataReady,
     readAddress,
     refreshEpoch,
-    moodResult.mood,
-    reclaimableSol,
-    evaluation.thinLiquidityHoldings,
-    evaluation.concentratedHoldings,
-    evaluation.flags,
-    evaluation.score,
-    totalUsd,
-    unrealizedPnl,
-    emptyCount,
-    fearAndGreed,
+    proactiveMessage,
   ])
+
+  const hasSecondBeat = wallyDialogueLine.lines.length > 1
+  useEffect(() => {
+    if (beatTimerRef.current) {
+      clearTimeout(beatTimerRef.current)
+      beatTimerRef.current = null
+    }
+    if (!hasSecondBeat) {
+      setSecondBeatVisible(false)
+      return
+    }
+    setSecondBeatVisible(false)
+    beatTimerRef.current = setTimeout(() => {
+      setSecondBeatVisible(true)
+      beatTimerRef.current = null
+    }, 500)
+    return () => {
+      if (beatTimerRef.current) {
+        clearTimeout(beatTimerRef.current)
+        beatTimerRef.current = null
+      }
+    }
+  }, [wallyDialogueLine.triggerKey, readAddress, hasSecondBeat])
 
   const isOverviewPortfolioLoading =
     !isInitialDataReady || (Boolean(readAddress) && (walletSummaryQuery.isLoading || walletSummaryQuery.isFetching))
@@ -1021,15 +1212,39 @@ export function CompanionDashboard({
       ? 'sleeping'
       : isBriefScanning
         ? 'alert'
-        : latestBriefReadout && !showQuickActions
-          ? latestBriefReadout.wallyMood
-          : moodResult.mood
+        : wallyDialogueLine.moodOverride
+          ? wallyDialogueLine.moodOverride
+          : latestBriefReadout && !showQuickActions
+            ? latestBriefReadout.wallyMood
+            : moodResult.mood
   const targetAnimation: WallyAnimationName = 'Wally_Idle'
 
   // pageBgColor comes from useCSSVariable('--background') above
 
   const showBubbleAction = isInitialDataReady && !isBriefScanning && !motionReaction && !showQuickActions
   const bubbleActionMode: WallyDetailSheetMode = activeChip === 'scan_rent' && emptyCount > 0 ? 'rent' : 'market_pulse'
+
+  function handlePressBubbleAction() {
+    triggerChipHaptic()
+    const action = wallyDialogueLine.suggestedAction
+    if (action === 'brief_me') {
+      handlePressBriefMe()
+      return
+    }
+    if (action === 'reclaim') {
+      setDetailSheetMode('rent')
+      return
+    }
+    if (action === 'portfolio') {
+      router.push('./portfolio')
+      return
+    }
+    if (action === 'insights') {
+      router.push('/insights')
+      return
+    }
+    setDetailSheetMode(bubbleActionMode)
+  }
 
   return (
     <ScrollView
@@ -1045,29 +1260,21 @@ export function CompanionDashboard({
         <CompanionSpeechBubble
           actionLabel={showBubbleAction ? 'Tap to know more' : null}
           canDismiss={wallyDialogueLine.canDismiss}
-          headline={wallyDialogueLine.headline}
+          headline={wallyDialogueLine.lines[0] ?? ''}
           healthScore={isInitialDataReady ? evaluation.score : undefined}
           isDark={isDark}
+          isTypingSubtext={hasSecondBeat && !secondBeatVisible}
           mood={skyMood}
           onDismiss={() => {
             setActiveChip(null)
             setChipTrigger(null)
             setPreferTapTrigger(false)
+            setReactionMessage(null)
+            setPoolCycleIndex(null)
           }}
-          onPressAction={() => {
-            triggerChipHaptic()
-            setDetailSheetMode(bubbleActionMode)
-          }}
-          onPressBubble={
-            wallyDialogueLine.canDismiss
-              ? () => {
-                  setActiveChip(null)
-                  setChipTrigger(null)
-                  setPreferTapTrigger(false)
-                }
-              : triggerPetQuipReaction
-          }
-          subtext={wallyDialogueLine.subtext}
+          onPressAction={handlePressBubbleAction}
+          onPressBubble={triggerPetQuipReaction}
+          subtext={secondBeatVisible ? (wallyDialogueLine.lines[1] ?? null) : null}
           tagLabel={wallyDialogueLine.tagLabel}
           triggerKey={wallyDialogueLine.triggerKey}
         />
@@ -1091,7 +1298,6 @@ export function CompanionDashboard({
         {/* Quick action tray triggered by tapping the 3D model; pushes chips & Overview down smoothly */}
         <QuickActionTray
           briefSignal={briefSignal}
-          emptyCount={emptyCount}
           fearAndGreedValue={fearAndGreed?.value ?? null}
           isDark={isDark}
           isScanning={isBriefScanning}
@@ -1101,8 +1307,8 @@ export function CompanionDashboard({
           }}
           onPressBriefMe={handlePressBriefMe}
           onPressMarketPulse={handlePressMarketPulseAction}
-          onPressSweepRent={handlePressSweepRentAction}
-          reclaimableSol={reclaimableSol}
+          onPressMyTrades={handlePressMyTrades}
+          recentTradeCount={walletTradesQuery.data?.pages[0]?.trades.length ?? 0}
           visible={showQuickActions}
         />
 

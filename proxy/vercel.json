@@ -3,6 +3,7 @@
   "rewrites": [
     { "source": "/health", "destination": "/api/health" },
     { "source": "/wallet-summary", "destination": "/api/wallet-summary" },
+    { "source": "/wallet-trades", "destination": "/api/wallet-trades" },
     { "source": "/market-pulse", "destination": "/api/market-pulse" },
     { "source": "/news", "destination": "/api/news" },
     { "source": "/token-audit", "destination": "/api/token-audit" },

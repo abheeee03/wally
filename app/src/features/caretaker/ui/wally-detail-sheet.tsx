@@ -1,13 +1,15 @@
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
 import { Chip } from 'heroui-native/chip'
-import { Dialog } from 'heroui-native/dialog'
+import { CloseButton } from 'heroui-native/close-button'
 import { Spinner } from 'heroui-native/spinner'
-import { Pressable, ScrollView, Text, View } from 'react-native'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { scheduleOnRN } from 'react-native-worklets'
 import { useCSSVariable } from 'uniwind'
-
-import { DuotoneCompassIcon, DuotoneInstantIcon } from '@/components/icons/duotone'
 
 import {
   AnimatedNumber,
@@ -17,6 +19,7 @@ import {
   ButtonAnimatedSol,
 } from '@/components/animated-number'
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution'
+import { DuotoneCompassIcon, DuotoneInstantIcon } from '@/components/icons/duotone'
 import { classifyTrenchMover } from '@/features/caretaker/insights-engine'
 import type { HealthEvaluation, RentScanResult } from '@/features/caretaker/types'
 import { getFearGreedBand, pickWallyLine, WALLY_DIALOGUE } from '@/features/caretaker/wally-dialogue'
@@ -25,6 +28,11 @@ import { ellipsify } from '@/features/wallet/util/ellipsify'
 import type { MarketPulseResponse, WalletSummaryResponse } from '@/services/proxy-client'
 
 export type WallyDetailSheetMode = 'rent' | 'market_pulse'
+
+const OPEN_DURATION_MS = 260
+const CLOSE_DURATION_MS = 210
+const DISMISS_DISTANCE_PX = 90
+const DISMISS_VELOCITY_Y = 650
 
 function formatLiquidityUsd(value: number): string {
   if (value >= 1_000_000_000) return `$${(value / 1_000_000_000).toFixed(2)}B`
@@ -75,11 +83,97 @@ export function WallyDetailSheet({
   onInspectPoolMint: (mint: string) => void
 }) {
   const insets = useSafeAreaInsets()
-  const [foregroundColor, surfaceSecondaryColor, tintColor] = useCSSVariable([
+  const { height: screenHeight } = useWindowDimensions()
+  const [foregroundColor, mutedColor, overlayColor, surfaceSecondaryColor, tintColor] = useCSSVariable([
     '--foreground',
+    '--muted',
+    '--overlay',
     '--surface-secondary',
     '--accent',
-  ]) as [string, string, string]
+  ]) as [string, string, string, string, string]
+
+  const isOpen = Boolean(mode)
+  const wasOpenRef = useRef(false)
+  const isClosing = useSharedValue(false)
+  const translateY = useSharedValue(screenHeight)
+  const backdropOpacity = useSharedValue(0)
+
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current) {
+      wasOpenRef.current = true
+      isClosing.set(false)
+      translateY.set(screenHeight)
+      backdropOpacity.set(0)
+      backdropOpacity.set(withTiming(1, { duration: OPEN_DURATION_MS }))
+      translateY.set(
+        withTiming(0, {
+          duration: OPEN_DURATION_MS,
+          easing: Easing.out(Easing.cubic),
+        }),
+      )
+    } else if (!isOpen) {
+      wasOpenRef.current = false
+      isClosing.set(false)
+    }
+  }, [backdropOpacity, isClosing, isOpen, screenHeight, translateY])
+
+  const handleRequestClose = useCallback(() => {
+    if (isClosing.get()) return
+    isClosing.set(true)
+    backdropOpacity.set(withTiming(0, { duration: CLOSE_DURATION_MS }))
+    translateY.set(
+      withTiming(screenHeight, { duration: CLOSE_DURATION_MS, easing: Easing.in(Easing.cubic) }, (finished) => {
+        'worklet'
+        if (finished) {
+          scheduleOnRN(onClose)
+        }
+      }),
+    )
+  }, [backdropOpacity, isClosing, onClose, screenHeight, translateY])
+
+  const handleImmediateAction = useCallback(
+    (action: () => void) => {
+      onClose()
+      action()
+    },
+    [onClose],
+  )
+
+  const panGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .activeOffsetY([6, 9999])
+        .onUpdate((event) => {
+          if (isClosing.get()) return
+          const clamped = Math.max(0, event.translationY)
+          translateY.set(clamped)
+          backdropOpacity.set(Math.max(0, 1 - clamped / Math.max(240, screenHeight * 0.45)))
+        })
+        .onEnd((event) => {
+          if (isClosing.get()) return
+          if (event.translationY > DISMISS_DISTANCE_PX || event.velocityY > DISMISS_VELOCITY_Y) {
+            scheduleOnRN(handleRequestClose)
+          } else {
+            backdropOpacity.set(withTiming(1, { duration: 180 }))
+            translateY.set(
+              withSpring(0, {
+                damping: 26,
+                stiffness: 320,
+                overshootClamping: true,
+              }),
+            )
+          }
+        }),
+    [backdropOpacity, handleRequestClose, isClosing, screenHeight, translateY],
+  )
+
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.get(),
+  }))
+
+  const sheetAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.get() }],
+  }))
 
   const emptyAccounts = rentScan?.emptyAccounts ?? []
   const emptyCount = rentScan?.emptyAccountCount ?? 0
@@ -99,58 +193,80 @@ export function WallyDetailSheet({
   const unrealizedPnl = walletSummary?.unrealizedPnlUsd ?? 0
   const trendingPools = marketPulse?.trendingPools ?? []
 
-  return (
-    <Dialog
-      isOpen={Boolean(mode)}
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
-    >
-      <Dialog.Portal style={{ justifyContent: 'flex-end', padding: 0 }}>
-        <Dialog.Overlay />
-        <Dialog.Content
-          className="w-full rounded-b-none rounded-t-3xl px-5 pt-3"
-          isSwipeable
-          style={{
-            maxHeight: '86%',
-            paddingBottom: Math.max(24, insets.bottom + 14),
-          }}
-        >
-          {/* Grabber handle */}
-          <View className="mb-3 items-center">
-            <View className="h-1.5 w-11 rounded-full bg-neutral-300 dark:bg-neutral-700" />
-          </View>
+  if (!mode) {
+    return null
+  }
 
-          {/* Header */}
-          <View className="mb-3 flex-row items-center justify-between gap-3">
-            <View className="flex-1 flex-row items-center gap-2">
-              <View
-                className="items-center justify-center rounded-xl"
-                style={{
-                  width: 34,
-                  height: 34,
-                  backgroundColor: isDark ? surfaceSecondaryColor : `${tintColor}12`,
-                }}
-              >
-                {mode === 'rent' ? (
-                  <DuotoneInstantIcon color={foregroundColor} size={18} />
-                ) : (
-                  <DuotoneCompassIcon color={foregroundColor} size={18} />
-                )}
+  return (
+    <Modal
+      animationType="none"
+      navigationBarTranslucent
+      onRequestClose={handleRequestClose}
+      statusBarTranslucent
+      transparent
+      visible={isOpen}
+    >
+      <GestureHandlerRootView style={styles.modalRoot}>
+        {/* Animated Backdrop */}
+        <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}>
+          <Pressable
+            accessibilityLabel="Close bottom sheet"
+            accessibilityRole="button"
+            onPress={handleRequestClose}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
+
+        {/* Bottom-anchored Sheet */}
+        <Animated.View
+          style={[
+            styles.sheetContainer,
+            sheetAnimatedStyle,
+            {
+              backgroundColor: overlayColor || (isDark ? '#232325' : '#FFFFFF'),
+              maxHeight: Math.round(screenHeight * 0.86),
+              paddingBottom: Math.max(24, insets.bottom + 14),
+            },
+          ]}
+        >
+          {/* Swipe-to-dismiss Grabber + Header */}
+          <GestureDetector gesture={panGesture}>
+            <View>
+              <View className="mb-3 items-center pt-1">
+                <View className="h-1.5 w-11 rounded-full bg-neutral-300 dark:bg-neutral-700" />
               </View>
-              <View className="flex-1">
-                <Dialog.Title className="text-lg font-extrabold">
-                  {mode === 'rent' ? 'SOL Rent Sweeper' : 'Market Pulse & Overview'}
-                </Dialog.Title>
-                <Dialog.Description className="text-xs">
-                  {mode === 'rent'
-                    ? 'Close zero-balance token accounts safely via Seed Vault'
-                    : 'Live CoinGecko sentiment, wallet vitals & trending depth'}
-                </Dialog.Description>
+
+              <View className="mb-3 flex-row items-center justify-between gap-3">
+                <View className="flex-1 flex-row items-center gap-2">
+                  <View
+                    className="items-center justify-center rounded-xl"
+                    style={{
+                      width: 34,
+                      height: 34,
+                      backgroundColor: isDark ? surfaceSecondaryColor : `${tintColor}12`,
+                    }}
+                  >
+                    {mode === 'rent' ? (
+                      <DuotoneInstantIcon color={foregroundColor} size={18} />
+                    ) : (
+                      <DuotoneCompassIcon color={foregroundColor} size={18} />
+                    )}
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-lg font-extrabold" style={{ color: foregroundColor }}>
+                      {mode === 'rent' ? 'SOL Rent Sweeper' : 'Market Pulse & Overview'}
+                    </Text>
+                    <Text className="text-xs" style={{ color: mutedColor }}>
+                      {mode === 'rent'
+                        ? 'Close zero-balance token accounts safely via Seed Vault'
+                        : 'Live CoinGecko sentiment, wallet vitals & trending depth'}
+                    </Text>
+                  </View>
+                </View>
+                <CloseButton onPress={handleRequestClose} />
               </View>
             </View>
-            <Dialog.Close />
-          </View>
+          </GestureDetector>
 
           {/* Quick mode switcher */}
           <View className="mb-3 flex-row gap-2">
@@ -172,7 +288,7 @@ export function WallyDetailSheet({
             </Button>
           </View>
 
-          <ScrollView className="max-h-[540px]" showsVerticalScrollIndicator={false}>
+          <ScrollView bounces={false} showsVerticalScrollIndicator={false} style={styles.scrollArea}>
             {mode === 'rent' ? (
               <View className="gap-3.5 pb-2">
                 {!isConnected ? (
@@ -183,13 +299,7 @@ export function WallyDetailSheet({
                         ? 'Demo Wallet is preview-only. Connect your mobile wallet to scan your SPL & Token-2022 accounts and reclaim real trapped SOL.'
                         : 'Scan your SPL & Token-2022 accounts and sign CloseAccount batches safely with your mobile wallet.'}
                     </Text>
-                    <Button
-                      onPress={() => {
-                        onClose()
-                        onConnectWallet()
-                      }}
-                      size="md"
-                    >
+                    <Button onPress={() => handleImmediateAction(onConnectWallet)} size="md">
                       <Button.Label>Connect Mobile Wallet</Button.Label>
                     </Button>
                   </Card>
@@ -387,8 +497,7 @@ export function WallyDetailSheet({
                           key={pool.poolAddress}
                           onPress={() => {
                             if (pool.baseTokenMint) {
-                              onClose()
-                              onInspectPoolMint(pool.baseTokenMint)
+                              handleImmediateAction(() => onInspectPoolMint(pool.baseTokenMint!))
                             }
                           }}
                         >
@@ -424,10 +533,7 @@ export function WallyDetailSheet({
                 <View className="flex-row gap-2">
                   <Button
                     className="flex-1"
-                    onPress={() => {
-                      onClose()
-                      onOpenPortfolio()
-                    }}
+                    onPress={() => handleImmediateAction(onOpenPortfolio)}
                     size="sm"
                     variant="outline"
                   >
@@ -435,10 +541,7 @@ export function WallyDetailSheet({
                   </Button>
                   <Button
                     className="flex-1"
-                    onPress={() => {
-                      onClose()
-                      onOpenInsights()
-                    }}
+                    onPress={() => handleImmediateAction(onOpenInsights)}
                     size="sm"
                     variant="primary"
                   >
@@ -452,8 +555,28 @@ export function WallyDetailSheet({
               <CoinGeckoAttribution size="sm" />
             </View>
           </ScrollView>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog>
+        </Animated.View>
+      </GestureHandlerRootView>
+    </Modal>
   )
 }
+
+const styles = StyleSheet.create({
+  modalRoot: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  backdrop: {
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+  },
+  sheetContainer: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    width: '100%',
+  },
+  scrollArea: {
+    flexShrink: 1,
+  },
+})

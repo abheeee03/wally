@@ -37,6 +37,18 @@ export interface RawWalletBalancesResponse {
   }
 }
 
+export interface RawWalletPnlToken {
+  address?: string
+  mint?: string
+  symbol?: string | null
+  realized_pnl_usd?: string | number | null
+  unrealized_pnl_usd?: string | number | null
+  total_buy_usd?: string | number | null
+  total_sell_usd?: string | number | null
+  buy_count?: number | null
+  sell_count?: number | null
+}
+
 export interface RawWalletPnlResponse {
   data: {
     id: string
@@ -52,8 +64,61 @@ export interface RawWalletPnlResponse {
         unrealized_pnl_usd: string
         tokens: number
       }>
+      tokens?: RawWalletPnlToken[]
+      token_pnl?: RawWalletPnlToken[]
     }
   }
+}
+
+export interface RawWalletTradeItem {
+  id: string
+  type: string
+  attributes: {
+    tx_hash: string
+    block_number: number
+    block_timestamp: string
+    kind: string
+    volume_in_usd?: string | number | null
+    from_token_address: string
+    to_token_address: string
+    from_token_amount?: string | number | null
+    to_token_amount?: string | number | null
+    price_from_in_usd?: string | number | null
+    price_to_in_usd?: string | number | null
+    pool_address?: string | null
+    dex?: string | null
+    is_anomalous?: boolean
+    anomalous?: boolean
+  }
+  relationships?: {
+    pool?: { data?: { id?: string; type?: string } | null }
+    dex?: { data?: { id?: string; type?: string } | null }
+  }
+}
+
+export interface RawWalletTradesResponse {
+  data: RawWalletTradeItem[]
+  links?: { next?: string | null }
+  meta?: { next_cursor?: string | null; cursor?: string | null }
+}
+
+export interface RawMultiTokenItem {
+  id: string
+  type: string
+  attributes: {
+    address: string
+    name: string | null
+    symbol: string | null
+    image_url?: string | null
+    price_usd?: string | null
+    h24_price_change_percentage?: string | null
+    price_change_percentage?: { h24?: string | null }
+    total_reserve_in_usd?: string | null
+  }
+}
+
+export interface RawMultiTokenResponse {
+  data: RawMultiTokenItem[]
 }
 
 export interface RawTrendingPoolsResponse {
@@ -248,11 +313,11 @@ export async function fetchWalletPnl(
 ): Promise<RawWalletPnlResponse | null> {
   try {
     const { data } = await withTtlCache<RawWalletPnlResponse>(
-      `cg/wallet-pnl/${address}`,
+      `cg/wallet-pnl/${address}/100`,
       60,
       () =>
         fetchCoinGeckoJson<RawWalletPnlResponse>(
-          `/onchain/wallets/${encodeURIComponent(address)}/pnl?networks=solana`,
+          `/onchain/wallets/${encodeURIComponent(address)}/pnl?networks=solana&per_page=100`,
           env,
           fetcher,
         ),
@@ -261,6 +326,75 @@ export async function fetchWalletPnl(
   } catch {
     return null
   }
+}
+
+export async function fetchWalletTrades(
+  options: {
+    address: string
+    queryString: string
+    env: Env
+    fetcher?: Fetcher
+  },
+): Promise<RawWalletTradesResponse | null> {
+  const { address, queryString, env, fetcher = fetch } = options
+  const path = `/onchain/networks/solana/wallets/${encodeURIComponent(address)}/trades${queryString ? `?${queryString}` : ''}`
+  try {
+    const { data } = await withTtlCache<RawWalletTradesResponse | null>(
+      `cg/wallet-trades/${address}?${queryString}`,
+      12,
+      async () => {
+        try {
+          return await fetchCoinGeckoJson<RawWalletTradesResponse>(path, env, fetcher)
+        } catch (err) {
+          if (err instanceof HttpError && err.status === 404) {
+            return null
+          }
+          throw err
+        }
+      },
+    )
+    return data
+  } catch (err) {
+    if (err instanceof HttpError) throw err
+    throw new HttpError(502, 'Failed to fetch wallet trades from CoinGecko')
+  }
+}
+
+export async function fetchMultiTokenInfo(
+  addresses: string[],
+  env: Env,
+  fetcher: Fetcher = fetch,
+): Promise<RawMultiTokenItem[]> {
+  const unique = Array.from(new Set(addresses.filter(Boolean)))
+  if (unique.length === 0) return []
+
+  const chunks: string[][] = []
+  for (let i = 0; i < unique.length; i += 30) {
+    chunks.push(unique.slice(i, i + 30))
+  }
+
+  const results = await Promise.all(
+    chunks.map(async (chunk) => {
+      const joined = chunk.join(',')
+      try {
+        const { data } = await withTtlCache<RawMultiTokenResponse>(
+          `cg/tokens-multi/solana/${joined}`,
+          30,
+          () =>
+            fetchCoinGeckoJson<RawMultiTokenResponse>(
+              `/onchain/networks/solana/tokens/multi/${encodeURIComponent(joined)}`,
+              env,
+              fetcher,
+            ),
+        )
+        return data?.data ?? []
+      } catch {
+        return []
+      }
+    }),
+  )
+
+  return results.flat()
 }
 
 export async function fetchTrendingPools(

@@ -1,10 +1,16 @@
 import type { Address } from '@solana/kit'
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { scanEmptyTokenAccounts } from '@/features/rent/scan-accounts'
 import { mainnetRpc } from '@/features/wallet/data-access/mainnet-rpc'
-import { fetchCryptoNews, fetchMarketPulse, fetchTokenAudit, fetchWalletSummary } from '@/services/proxy-client'
+import {
+  fetchCryptoNews,
+  fetchMarketPulse,
+  fetchTokenAudit,
+  fetchWalletSummary,
+  fetchWalletTrades,
+} from '@/services/proxy-client'
 
 export function useWalletSummary(address: string | null) {
   return useQuery({
@@ -75,5 +81,44 @@ export function useRecentSolanaActivity(address: string | null) {
     },
     enabled: Boolean(address),
     staleTime: 60_000,
+  })
+}
+
+export interface WalletTradesFilter {
+  token?: string | null
+  from?: string | null
+  to?: string | null
+  perPage?: number
+  includeAnomalous?: boolean
+}
+
+export function useWalletTrades(address: string | null, filters?: WalletTradesFilter) {
+  return useInfiniteQuery({
+    queryKey: [
+      'wally-wallet-trades',
+      address,
+      filters?.token ?? null,
+      filters?.from ?? null,
+      filters?.to ?? null,
+      filters?.perPage ?? 50,
+      Boolean(filters?.includeAnomalous),
+    ],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) =>
+      fetchWalletTrades(
+        {
+          address: address!,
+          token: filters?.token,
+          from: filters?.from,
+          to: filters?.to,
+          cursor: pageParam,
+          perPage: filters?.perPage ?? 50,
+          includeAnomalous: filters?.includeAnomalous,
+        },
+        signal,
+      ),
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    enabled: Boolean(address),
+    staleTime: 15_000,
   })
 }

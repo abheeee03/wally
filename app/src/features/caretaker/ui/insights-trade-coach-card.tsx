@@ -1,4 +1,5 @@
 import { Alert } from 'heroui-native/alert'
+import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
 import { Chip } from 'heroui-native/chip'
 import { SkeletonGroup } from 'heroui-native/skeleton-group'
@@ -13,11 +14,13 @@ export function InsightsTradeCoachCard({
   hasWalletContext,
   isLoading,
   isDark,
+  onPressViewAllTrades,
 }: {
   report: TradeCoachReport
   hasWalletContext: boolean
   isLoading: boolean
   isDark: boolean
+  onPressViewAllTrades?: () => void
 }) {
   const [primaryColor, borderColor] = useCSSVariable(['--surface', '--border']) as [string, string]
   const cardSurface = {
@@ -86,6 +89,12 @@ export function InsightsTradeCoachCard({
                 <Alert.Description className="text-xs font-semibold leading-5">{report.coachingLine}</Alert.Description>
               </Alert.Content>
             </Alert>
+
+            {onPressViewAllTrades ? (
+              <Button onPress={onPressViewAllTrades} size="sm" variant="outline">
+                <Button.Label>View All Trades →</Button.Label>
+              </Button>
+            ) : null}
           </>
         )}
       </Card>

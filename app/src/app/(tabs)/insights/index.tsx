@@ -1,5 +1,6 @@
 import { useStore } from '@nanostores/react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useRouter } from 'expo-router'
 import { Button } from 'heroui-native/button'
 import { Chip } from 'heroui-native/chip'
 import { useMemo, useState } from 'react'
@@ -16,6 +17,7 @@ import {
   useRecentSolanaActivity,
   useRentScan,
   useWalletSummary,
+  useWalletTrades,
 } from '@/features/caretaker/data-access/use-wally-data'
 import { $demoWalletEnabled, DEMO_TRENCH_WALLET_ADDRESS } from '@/features/caretaker/demo-wallet'
 import { evaluateWalletHealth } from '@/features/caretaker/health-engine'
@@ -32,6 +34,7 @@ import { InsightsTradeCoachCard } from '@/features/caretaker/ui/insights-trade-c
 import { TokenAuditModal } from '@/features/caretaker/ui/token-audit-modal'
 
 export default function InsightsScreen() {
+  const router = useRouter()
   const insets = useSafeAreaInsets()
   const { account } = useMobileWallet()
   const isDemoEnabled = useStore($demoWalletEnabled)
@@ -53,6 +56,11 @@ export default function InsightsScreen() {
   const marketPulseQuery = useMarketPulse()
   const rentScanQuery = useRentScan(connectedAddress)
   const activityQuery = useRecentSolanaActivity(readAddress)
+  const walletTradesQuery = useWalletTrades(readAddress, { perPage: 50 })
+  const walletTrades = useMemo(
+    () => walletTradesQuery.data?.pages.flatMap((p) => p.trades) ?? [],
+    [walletTradesQuery.data],
+  )
 
   const coinFilters = useMemo(() => extractBagCoinFilters(walletSummaryQuery.data ?? null), [walletSummaryQuery.data])
   const activeCoinFilterId = coinFilters.some((f) => f.id === selectedCoinId) ? selectedCoinId : null
@@ -93,11 +101,12 @@ export default function InsightsScreen() {
     () =>
       buildTradeCoachReport({
         activity: activityQuery.data ?? [],
+        trades: walletTrades,
         walletSummary: walletSummaryQuery.data ?? null,
         marketPulse: marketPulseQuery.data ?? null,
         evaluation,
       }),
-    [activityQuery.data, walletSummaryQuery.data, marketPulseQuery.data, evaluation],
+    [activityQuery.data, walletTrades, walletSummaryQuery.data, marketPulseQuery.data, evaluation],
   )
 
   const isRefreshing =
@@ -209,7 +218,11 @@ export default function InsightsScreen() {
       <InsightsTradeCoachCard
         hasWalletContext={Boolean(readAddress)}
         isDark={isDark}
-        isLoading={Boolean(readAddress) && (walletSummaryQuery.isLoading || activityQuery.isLoading)}
+        isLoading={
+          Boolean(readAddress) &&
+          (walletSummaryQuery.isLoading || (walletTradesQuery.isLoading && activityQuery.isLoading))
+        }
+        onPressViewAllTrades={() => router.push('/(tabs)/(wallet)/trades')}
         report={tradeCoachReport}
       />
 

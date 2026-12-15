@@ -17,6 +17,21 @@ export interface WalletHolding {
   valueUsd: number
   priceChange24h: number
   liquidityUsd: number
+  realizedPnlUsd?: number
+  unrealizedPnlUsd?: number
+  totalBuyUsd?: number
+  totalSellUsd?: number
+}
+
+export interface TokenPnlItem {
+  mint: string
+  symbol?: string
+  realizedPnlUsd: number
+  unrealizedPnlUsd: number
+  totalBuyUsd: number
+  totalSellUsd: number
+  buyCount?: number
+  sellCount?: number
 }
 
 export interface WalletSummaryResponse {
@@ -25,9 +40,53 @@ export interface WalletSummaryResponse {
   totalHoldings: number
   realizedPnlUsd: number
   unrealizedPnlUsd: number
+  totalTokensTraded?: number
+  tokenPnl?: TokenPnlItem[]
   holdings: WalletHolding[]
   lastUpdatedAt: string
   attribution: string
+}
+
+export interface TradeTokenLeg {
+  mint: string
+  symbol: string
+  name: string
+  imageUrl: string | null
+  amount: number
+  executionPriceUsd: number | null
+  currentPriceUsd: number | null
+  reserveUsd: number | null
+}
+
+export interface NormalizedWalletTrade {
+  id: string
+  txHash: string
+  blockNumber: number
+  timestamp: string
+  kind: 'buy' | 'sell'
+  poolAddress: string
+  dex: string
+  volumeUsd: number
+  fromToken: TradeTokenLeg
+  toToken: TradeTokenLeg
+  isAnomalous?: boolean
+}
+
+export interface WalletTradesResponse {
+  address: string
+  trades: NormalizedWalletTrade[]
+  nextCursor: string | null
+  attribution: string
+}
+
+export interface FetchWalletTradesParams {
+  address: string
+  token?: string | null
+  from?: string | null
+  to?: string | null
+  cursor?: string | null
+  perPage?: number
+  includeAnomalous?: boolean
 }
 
 export interface TrendingPoolItem {
@@ -208,6 +267,23 @@ export function fetchProxyHealth(signal?: AbortSignal): Promise<HealthResponse> 
 
 export function fetchWalletSummary(address: string, signal?: AbortSignal): Promise<WalletSummaryResponse> {
   return fetchProxyJson<WalletSummaryResponse>(`/wallet-summary?address=${encodeURIComponent(address)}`, signal)
+}
+
+export function fetchWalletTrades(
+  params: FetchWalletTradesParams,
+  signal?: AbortSignal,
+): Promise<WalletTradesResponse> {
+  const qs = new URLSearchParams()
+  qs.set('address', params.address)
+  if (params.token) qs.set('token', params.token)
+  if (params.from && params.to) {
+    qs.set('from', params.from)
+    qs.set('to', params.to)
+  }
+  if (params.cursor) qs.set('cursor', params.cursor)
+  if (params.perPage) qs.set('per_page', String(params.perPage))
+  if (params.includeAnomalous) qs.set('include_anomalous', 'true')
+  return fetchProxyJson<WalletTradesResponse>(`/wallet-trades?${qs.toString()}`, signal)
 }
 
 export function fetchMarketPulse(signal?: AbortSignal): Promise<MarketPulseResponse> {
