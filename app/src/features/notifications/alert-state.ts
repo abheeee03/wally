@@ -48,7 +48,7 @@ export function getLocalDateKey(nowMs: number = Date.now()): string {
 }
 
 export const DEFAULT_ALERT_PREFS: AlertPrefs = {
-  backgroundGuardEnabled: false,
+  backgroundGuardEnabled: true,
   riskAlertsEnabled: true,
   rentAlertsEnabled: true,
   bagIntelEnabled: true,

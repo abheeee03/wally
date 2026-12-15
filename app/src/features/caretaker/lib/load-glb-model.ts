@@ -146,6 +146,34 @@ export function createRnGltfLoader(): GLTFLoader {
   return loader
 }
 
+export function createStudioEnvTexture(): THREE.DataTexture {
+  const width = 32
+  const height = 16
+  const data = new Uint8Array(width * height * 4)
+  for (let y = 0; y < height; y++) {
+    const v = y / (height - 1) // 0 = bottom, 1 = top
+    for (let x = 0; x < width; x++) {
+      const u = x / (width - 1)
+      const sky = Math.pow(v, 0.8)
+      const hotspot1 = Math.exp(-Math.pow((u - 0.25) * 4, 2) - Math.pow((v - 0.78) * 4, 2))
+      const hotspot2 = Math.exp(-Math.pow((u - 0.78) * 4, 2) - Math.pow((v - 0.65) * 4, 2))
+      const r = Math.min(255, Math.round(52 + sky * 135 + hotspot1 * 120 + hotspot2 * 70))
+      const g = Math.min(255, Math.round(60 + sky * 145 + hotspot1 * 125 + hotspot2 * 95))
+      const b = Math.min(255, Math.round(74 + sky * 165 + hotspot1 * 130 + hotspot2 * 125))
+      const idx = (y * width + x) * 4
+      data[idx] = r
+      data[idx + 1] = g
+      data[idx + 2] = b
+      data[idx + 3] = 255
+    }
+  }
+  const tex = new THREE.DataTexture(data, width, height, THREE.RGBAFormat)
+  tex.mapping = THREE.EquirectangularReflectionMapping
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.needsUpdate = true
+  return tex
+}
+
 export interface LoadedWallyModel {
   gltf: GLTF
   pivot: THREE.Group

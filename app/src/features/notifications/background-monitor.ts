@@ -346,8 +346,7 @@ export async function enableBackgroundGuard(): Promise<{ granted: boolean; regis
   }
 }
 
-export async function disableBackgroundGuard(): Promise<void> {
-  await setAlertPrefs({ backgroundGuardEnabled: false })
+export async function pauseBackgroundGuardTask(): Promise<void> {
   if (Platform.OS === 'web') return
   try {
     const registered = await TaskManager.isTaskRegisteredAsync(WALLY_GUARD_TASK_NAME)
@@ -357,4 +356,9 @@ export async function disableBackgroundGuard(): Promise<void> {
   } catch {
     // Ignore unregister error
   }
+}
+
+export async function disableBackgroundGuard(): Promise<void> {
+  await setAlertPrefs({ backgroundGuardEnabled: false })
+  await pauseBackgroundGuardTask()
 }

@@ -10,8 +10,8 @@ import { $demoWalletEnabled, DEMO_TRENCH_WALLET_ADDRESS } from '@/features/caret
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { getAlertPrefs, getLocalDateKey, setAlertPrefs, updateAlertState } from '@/features/notifications/alert-state'
 import {
-  disableBackgroundGuard,
   enableBackgroundGuard,
+  pauseBackgroundGuardTask,
   setMonitoredWalletTarget,
 } from '@/features/notifications/background-monitor'
 import {
@@ -167,6 +167,11 @@ export function NotificationLifecycleBridge() {
         displayName: account?.label ?? (isDemoEnabled ? 'Trencher' : 'Wally'),
         hasConnectedWallet: Boolean(connectedAddress),
       })
+      void getAlertPrefs().then((prefs) => {
+        if (prefs.backgroundGuardEnabled) {
+          void enableBackgroundGuard()
+        }
+      })
       return
     }
 
@@ -174,7 +179,7 @@ export function NotificationLifecycleBridge() {
     if (hadActiveSessionRef.current) {
       hadActiveSessionRef.current = false
       void clearAllNotificationsOnDisconnect()
-      void disableBackgroundGuard()
+      void pauseBackgroundGuardTask()
     }
   }, [activeAddress, connectedAddress, isDemoEnabled, account?.label, cluster.url])
 

@@ -10,12 +10,16 @@ import {
   Manrope_800ExtraBold,
   useFonts,
 } from '@expo-google-fonts/manrope'
+import { useStore } from '@nanostores/react'
+import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { Stack } from 'expo-router/stack'
 import * as SplashScreen from 'expo-splash-screen'
-import { Tabs } from 'expo-router/js-tabs'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { View } from 'react-native'
 import { useCSSVariable } from 'uniwind'
+
+import { $demoWalletEnabled } from '@/features/caretaker/demo-wallet'
 import { AppProviders } from '@/features/core/data-access/app-providers'
-import { AnimatedTabBar } from '@/features/shell/ui/animated-tab-bar'
 
 void SplashScreen.preventAutoHideAsync()
 
@@ -30,71 +34,71 @@ export default function Layout() {
     Manrope_800ExtraBold,
   })
 
-  useEffect(() => {
-    if (fontsLoaded || fontError) {
-      void SplashScreen.hideAsync()
-    }
-  }, [fontsLoaded, fontError])
-
   if (!fontsLoaded && !fontError) {
     return null
   }
 
   return (
     <AppProviders>
-      <AppTabs />
+      <RootNavigator />
     </AppProviders>
   )
 }
 
-function AppTabs() {
+function RootNavigator() {
+  const wallet = useMobileWallet()
+  const isDemoEnabled = useStore($demoWalletEnabled)
   const backgroundColor = useCSSVariable('--background') as string
+  const [isWalletHydrated, setIsWalletHydrated] = useState(() => Boolean(wallet.account))
+
+  useEffect(() => {
+    let active = true
+    const safetyTimer = setTimeout(() => {
+      if (active) setIsWalletHydrated(true)
+    }, 1500)
+
+    wallet.store
+      .fetch()
+      .catch(() => {})
+      .finally(() => {
+        clearTimeout(safetyTimer)
+        if (active) setIsWalletHydrated(true)
+      })
+
+    return () => {
+      active = false
+      clearTimeout(safetyTimer)
+    }
+  }, [wallet.store])
+
+  const ready = isWalletHydrated || Boolean(wallet.account) || isDemoEnabled
+  const hasAccess = Boolean(wallet.account) || isDemoEnabled
+
+  useEffect(() => {
+    // When entering onboarding, WallyOnboardingScreen hides the splash screen once the 3D model is ready.
+    if (ready && hasAccess) {
+      void SplashScreen.hideAsync()
+    }
+  }, [ready, hasAccess])
+
+  if (!ready) {
+    return <View className="flex-1" style={{ backgroundColor }} />
+  }
 
   return (
-    <Tabs
+    <Stack
       screenOptions={{
+        animation: 'fade',
+        contentStyle: { backgroundColor },
         headerShown: false,
-        sceneStyle: { backgroundColor },
-        tabBarHideOnKeyboard: true,
       }}
-      tabBar={(props) => <AnimatedTabBar {...props} />}
     >
-      <Tabs.Screen
-        name="(wallet)"
-        options={{
-          title: 'Home',
-        }}
-      />
-      <Tabs.Screen
-        name="insights"
-        options={{
-          title: 'Insights',
-        }}
-      />
-      <Tabs.Screen
-        name="expressions"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="tools"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="customize"
-        options={{
-          title: 'Customize',
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          title: 'Settings',
-        }}
-      />
-    </Tabs>
+      <Stack.Protected guard={!hasAccess}>
+        <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
+      </Stack.Protected>
+      <Stack.Protected guard={hasAccess}>
+        <Stack.Screen name="(tabs)" />
+      </Stack.Protected>
+    </Stack>
   )
 }

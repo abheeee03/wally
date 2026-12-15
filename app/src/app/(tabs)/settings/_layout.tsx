@@ -15,19 +15,8 @@ export default function SettingsLayout() {
       <Stack.Screen
         name="index"
         options={{
-          headerTitle: () => (
-            <ShellUiHeaderTitle foregroundColor={foregroundColor} icon="key" tintColor={tintColor} title="Settings" />
-          ),
+          headerShown: false,
           title: 'Settings',
-        }}
-      />
-      <Stack.Screen
-        name="cluster"
-        options={{
-          headerTitle: () => (
-            <ShellUiHeaderTitle foregroundColor={foregroundColor} icon="cloud" tintColor={tintColor} title="Cluster" />
-          ),
-          title: 'Cluster',
         }}
       />
       <Stack.Screen

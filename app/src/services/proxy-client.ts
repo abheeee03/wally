@@ -146,6 +146,14 @@ export function getProxyBaseUrl(): string {
   return url.replace(/\/+$/, '')
 }
 
+export function getProxyRpcUrl(fallback = 'https://api.mainnet-beta.solana.com'): string {
+  const url = process.env.EXPO_PUBLIC_PROXY_URL?.trim()
+  if (!url) {
+    return fallback
+  }
+  return `${url.replace(/\/+$/, '')}/rpc`
+}
+
 async function requestProxyJson<T>(
   path: string,
   options: { method?: 'GET' | 'POST'; body?: unknown; signal?: AbortSignal } = {},

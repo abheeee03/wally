@@ -28,7 +28,6 @@ import bumblebeePopShot from '@/assets/skins/bumblebee-pop.png'
 import cobaltMinimalShot from '@/assets/skins/cobalt-minimal.png'
 import greenyShot from '@/assets/skins/greeny.png'
 import midnightPandaShot from '@/assets/skins/midnight-panda.png'
-import { AnimatedNumber } from '@/components/animated-number'
 import { DuotoneLockIcon, DuotoneVerifiedIcon } from '@/components/icons/duotone'
 import { triggerChipHaptic, triggerTapHaptic, useWallyAudio } from '@/features/caretaker/lib/feedback'
 import {
@@ -353,8 +352,8 @@ export default function CustomizeScreen() {
             </Text>
           </View>
 
-          <View className="flex-row items-center gap-2.5">
-            {equippedSkinId !== DEFAULT_WALLY_SKIN ? (
+          {equippedSkinId !== DEFAULT_WALLY_SKIN ? (
+            <View className="flex-row items-center gap-2.5">
               <Pressable
                 accessibilityLabel="Reset equipped skin"
                 accessibilityRole="button"
@@ -375,16 +374,8 @@ export default function CustomizeScreen() {
                   Reset
                 </Text>
               </Pressable>
-            ) : null}
-
-            <AnimatedNumber
-              className="text-xs font-extrabold"
-              format={{ minimumIntegerDigits: 2, maximumFractionDigits: 0 }}
-              style={[styles.countText, { color: mutedColor }]}
-              suffix={` / ${String(total).padStart(2, '0')}`}
-              value={previewSlot + 1}
-            />
-          </View>
+            </View>
+          ) : null}
         </View>
 
         {/* Giant 2-Line Editorial Wordmark PRINTED BEHIND the 3D Wally */}

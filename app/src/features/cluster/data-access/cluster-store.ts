@@ -8,6 +8,7 @@ import {
 import type { SolanaClusterId } from '@wallet-ui/react-native-kit'
 
 import type { SyncCache } from '@/features/cluster/data-access/sync-cache'
+import { getProxyRpcUrl } from '@/services/proxy-client'
 
 export interface AppCluster {
   id: SolanaClusterId
@@ -35,9 +36,15 @@ interface StoredClusterState {
   clusters?: StoredCluster[]
 }
 
-const DEFAULT_CLUSTER_ID = 'solana:devnet' as SolanaClusterId
+const DEFAULT_CLUSTER_ID = 'solana:mainnet' as SolanaClusterId
+const PROXY_MAINNET_RPC_URL = getProxyRpcUrl()
 
 export const DEFAULT_CLUSTERS = [
+  {
+    id: 'solana:mainnet' as SolanaClusterId,
+    label: 'Mainnet',
+    url: PROXY_MAINNET_RPC_URL,
+  },
   {
     id: 'solana:devnet' as SolanaClusterId,
     label: 'Devnet',
@@ -51,11 +58,6 @@ export const DEFAULT_CLUSTERS = [
   {
     id: 'solana:localnet' as SolanaClusterId,
     label: 'Localhost',
-    url: '',
-  },
-  {
-    id: 'solana:mainnet' as SolanaClusterId,
-    label: 'Mainnet',
     url: '',
   },
 ] as const satisfies readonly Omit<AppCluster, 'isEnabled'>[]
@@ -119,30 +121,9 @@ function getEnabledSolanaCluster(clusters: AppCluster[], clusterId: SolanaCluste
   return solanaCluster
 }
 
-function getStoredClusterState(value: unknown): StoredClusterState {
-  if (typeof value === 'string') {
-    return { clusterId: value as SolanaClusterId }
-  }
-
-  if (!value || typeof value !== 'object') {
-    return {}
-  }
-
-  return value as StoredClusterState
-}
-
-function normalizeState(value: unknown) {
-  const stored = getStoredClusterState(value)
-  const clusters = DEFAULT_CLUSTERS.map((cluster) => {
-    const storedCluster = stored.clusters?.find((item) => item.id === cluster.id)
-    return createAppCluster({
-      ...cluster,
-      url: storedCluster?.url ?? cluster.url,
-    })
-  })
-  const fallbackCluster = findFallbackCluster(clusters, stored.clusterId)
-
-  return fallbackCluster ? { clusterId: fallbackCluster.id, clusters } : createDefaultState()
+function normalizeState() {
+  // Always route Mainnet through Wally's proxy RPC endpoint
+  return createDefaultState()
 }
 
 function serializeState(state: ClusterStoreState): StoredClusterState {
@@ -154,7 +135,7 @@ function serializeState(state: ClusterStoreState): StoredClusterState {
 
 export function createClusterStore(context: ClusterStoreContext) {
   const { cache } = context
-  const initialState = normalizeState(cache.get())
+  const initialState = normalizeState()
   const $clusterId = atom(initialState.clusterId)
   const $clusters = atom(initialState.clusters)
   const $cluster = computed([$clusters, $clusterId], (clusters, clusterId) =>

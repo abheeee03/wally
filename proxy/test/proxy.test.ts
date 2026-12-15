@@ -414,10 +414,62 @@ describe('wally-proxy', () => {
     expect(wrongMethod.status).toBe(405)
 
     const notFound = await handleRequest(
-      new Request('https://proxy.test/rpc', { method: 'POST' }),
+      new Request('https://proxy.test/unknown-route', { method: 'POST' }),
       baseEnv,
     )
     expect(notFound.status).toBe(404)
+  })
+
+  it('POST /rpc forwards allowlisted JSON-RPC methods to SOLANA_MAINNET_RPC_URL and blocks disallowed methods', async () => {
+    const fetcher = vi.fn<typeof fetch>(async (input, init) => {
+      expect(String(input)).toBe('https://rpc.test.example')
+      expect(init?.method).toBe('POST')
+      return new Response(
+        JSON.stringify({ jsonrpc: '2.0', id: 1, result: { context: { slot: 123 }, value: 500000000 } }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    })
+
+    const rpcEnv: Env = {
+      ...baseEnv,
+      SOLANA_MAINNET_RPC_URL: 'https://rpc.test.example',
+    }
+
+    const okRes = await handleRequest(
+      new Request('https://proxy.test/rpc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'getBalance',
+          params: ['vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg'],
+        }),
+      }),
+      rpcEnv,
+      fetcher,
+    )
+
+    expect(okRes.status).toBe(200)
+    const okJson = (await okRes.json()) as { result: { value: number } }
+    expect(okJson.result.value).toBe(500000000)
+
+    const blockedRes = await handleRequest(
+      new Request('https://proxy.test/rpc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'requestAirdrop',
+          params: ['vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg', 1000000000],
+        }),
+      }),
+      rpcEnv,
+      fetcher,
+    )
+    expect(blockedRes.status).toBe(400)
+    expect(fetcher).toHaveBeenCalledTimes(1)
   })
 
   it('GET /news normalizes CoinGecko news articles and forwards coin_id filter', async () => {

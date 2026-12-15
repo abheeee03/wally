@@ -413,7 +413,8 @@ describe('notifications diff-engine & anti-spam', () => {
     expect(drawdownMorning.emittedAlert?.url).toBe('wally://portfolio')
   })
 
-  it('serializes concurrent updateAlertState calls without clobbering fields', async () => {
+  it('enables Background Guard by default and serializes concurrent updateAlertState calls without clobbering fields', async () => {
+    expect(DEFAULT_ALERT_PREFS.backgroundGuardEnabled).toBe(true)
     await wipeAlertState()
     await Promise.all([
       updateAlertState((prev) => ({ ...prev, streakDays: 4 }), DAY_NOON_MS),
