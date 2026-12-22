@@ -31,7 +31,35 @@ _Built for the **Solana Mobile × CoinGecko API Long Tail Hackathon** (Solana Mo
 - **Safe Trench Radar & Bag News:** Ranks trending Solana pools by liquidity safety alongside news filtered to your holdings.
 - **Background Risk Guard:** Monitors wallet changes on-device and sends deep-linked risk, rent, and bag-intel alerts.
 - **4×2 Android Home Widget:** Live health score, portfolio balance, PnL, pool safety, and Fear & Greed with privacy mode.
+- **3D Drone Defense (`Play` Tab):** Custom Blender-modeled 3D Sky Arena (`three` + `expo-gl`) with two modes: **Practice** (instant offline play vs Wally AI) and **Online 1v1** (real-time hidden-board multiplayer on Solana Devnet via MagicBlock Private Ephemeral Rollups).
 - **Skins & Seeker-Exclusive Arc:** 6 companion skins, including _Arc_ unlocked via Seeker Genesis Token verification.
+
+---
+
+## How MagicBlock is Used
+
+Wally includes **Drone Defense** — a real-time, hidden-information 3D twin-grid tactical battle game powered by **MagicBlock Private Ephemeral Rollups (TEE)** on **Solana Devnet**.
+
+- **Deployed Devnet Program (`wally_drone_defense`):** [`3gsAydRG9Lz5gCEoi7cy2GNmxC8C7iHfWeRACfyL4NVd`](https://explorer.solana.com/address/3gsAydRG9Lz5gCEoi7cy2GNmxC8C7iHfWeRACfyL4NVd?cluster=devnet) built with Anchor (`1.2.2`) + `ephemeral-rollups-sdk` (`0.18.3`, features `anchor`, `access-control`, `vrf`) + `session-keys` (`3.1.1`).
+- **Practice vs. Online Modes:**
+  - **Practice (`vs Wally AI`):** Runs 100% locally offline with zero wallet prompts or RPC latency so players can jump straight into 3D tactical drills.
+  - **Online (`1v1 Multiplayer`):** Uses a dedicated `solana:devnet` Mobile Wallet Adapter connector (`app/src/features/battle/onchain/devnet-mwa.ts`) — keeping the main Wallet/Portfolio tabs on Mainnet while Online Play runs live on Devnet + MagicBlock TEE. Hosts create open 8-digit rooms (`create_match`), and challengers discover open Devnet rooms via `getProgramAccounts` or join by room code (`join_match`), delegating `MatchState` and both `PlayerBoard` PDAs (`delegate_match`) to MagicBlock's TEE validator (`MTEWGuqxUpYZGFJQcp8tLN7x5v9BSeoFHYWQQ3n3xzo`).
+- **Confidential Boards via Private ER (TEE) & PER Permissions:**
+  - Players authenticate with `https://devnet-tee.magicblock.app` (`/auth/challenge` + MWA `signMessages` + `/auth/login`).
+  - Inside the TEE, `init_board_permission` creates ER-local `EphemeralPermission` accounts (`ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1`) on each delegated `PlayerBoard`, keeping `drones_bitmap` confidential until a tile is struck or revealed at match completion.
+- **Popup-Free Real-Time Gameplay via Session Keys V2:**
+  - `create_session_v2` authorizes an in-memory ephemeral signer (`SessionTokenV2`, `KeyspM2ssCJbqUhQ4k7sveSiY4WjnYsrXkC8oDbwde5`) during match setup/join so board permission initialization, `place_drones`, every `fire_shot` (with 5-second shot-clock auto-fire enforcement), and `finish_and_commit` execute inside the ER without repeated wallet popups.
+- **Verifiable Randomness (`ephemeral-vrf-sdk`) & Post-Undelegate Magic Actions:**
+  - Includes `vrf_place_bot_drones` / `callback_vrf_bot_drones` targeting MagicBlock's ephemeral VRF queue (`5hBR571xnXppuCPveTrctfTU7tJLSN94nq7kv7FRK5Tc`).
+  - `finish_and_commit` uses `MagicIntentBundleBuilder::commit_and_undelegate(...).add_post_undelegate_actions([...])` to restore L1 ownership of `MatchState` and both `PlayerBoard` accounts and automatically execute `update_stats_action` on Solana Devnet to credit `WallyPlayer` XP, wins, streaks, and drones destroyed (with idempotent `update_stats_direct` fallback).
+
+| On-Chain Component | Address / Seed / Purpose |
+| :--- | :--- |
+| **Program ID** | `3gsAydRG9Lz5gCEoi7cy2GNmxC8C7iHfWeRACfyL4NVd` (Solana Devnet) |
+| **TEE Validator Identity** | `MTEWGuqxUpYZGFJQcp8tLN7x5v9BSeoFHYWQQ3n3xzo` (`https://devnet-tee.magicblock.app`) |
+| **MagicBlock Router** | `https://devnet-router.magicblock.app/` (`getDelegationStatus`) |
+| **Session Keys V2** | `KeyspM2ssCJbqUhQ4k7sveSiY4WjnYsrXkC8oDbwde5` (`session_token_v2`) |
+| **PDAs (`program/`)** | `MatchState` (`["match", match_id]`), `PlayerBoard` (`["board", match_id, owner]`), `WallyPlayer` (`["wally_player", wallet]`), `action_authority` (`["action_authority"]`) |
 
 ---
 
@@ -131,8 +159,10 @@ wally/
 │   ├── assets/                  # Companion assets, widget renders, skins, SFX, CG lockups
 │   ├── plugins/                 # Expo config plugins (widget fixes + release APK signing)
 │   ├── src/
-│   │   ├── app/(tabs)/          # Home, Portfolio, Reclaim, Trades, Brief Me, Insights, Customize, Settings
+│   │   ├── app/(tabs)/          # Home, Portfolio, Reclaim, Trades, Play (Battle), Insights, Customize, Settings
+│   │   ├── app/play/            # Full-screen 3D Drone Defense route
 │   │   ├── features/
+│   │   │   ├── battle/          # 3D Sky Arena, Practice AI engine, Online Lobby UI, Devnet MWA & MagicBlock TEE client
 │   │   │   ├── caretaker/       # Health engine, mood mapper, insights engine, Brief Me, 3D viewer, dialogue
 │   │   │   ├── notifications/   # WorkManager background guard, diff engine, notification channels
 │   │   │   ├── onboarding/      # Animated 3D onboarding sequence
@@ -145,6 +175,9 @@ wally/
 │   │   └── widgets/             # Native Android 4x2 WallyWidget (react-native-android-widget)
 │   ├── test/                    # Vitest unit test suite (health, diff, trades, SIWS, rent, widget, gyro)
 │   └── .env.example             # EXPO_PUBLIC_PROXY_URL only (no secrets)
+├── program/                     # Anchor + MagicBlock Private ER smart contract (wally_drone_defense, Devnet)
+│   ├── programs/wally_drone_defense/src/ # constants, errors, MatchState/PlayerBoard/WallyPlayer PDAs, ER + VRF + SessionV2 + Magic Actions
+│   └── target/idl/              # Built Anchor IDL (wally_drone_defense.json)
 └── proxy/                       # Stateless Vercel serverless proxy (TypeScript)
     ├── api/                     # Vercel function entrypoints (/wallet-summary, /wallet-trades, /market-pulse, /token-audit, /news, /rpc, /siws/*, /health)
     ├── src/
@@ -219,6 +252,11 @@ npm run android
 cd app
 npm test
 npx tsc --noEmit
+
+# Anchor + MagicBlock program tests & clippy
+cd ../program
+cargo clippy --all-targets -- -D warnings
+cargo test
 
 # Proxy unit tests & typecheck
 cd ../proxy

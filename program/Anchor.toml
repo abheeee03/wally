@@ -1,0 +1,22 @@
+[toolchain]
+package_manager = "yarn"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+wally_drone_defense = "3gsAydRG9Lz5gCEoi7cy2GNmxC8C7iHfWeRACfyL4NVd"
+
+[programs.devnet]
+wally_drone_defense = "3gsAydRG9Lz5gCEoi7cy2GNmxC8C7iHfWeRACfyL4NVd"
+
+[registry]
+url = "https://api.apr.dev"
+
+[provider]
+cluster = "Localnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "cargo test"

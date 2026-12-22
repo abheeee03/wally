@@ -14,6 +14,13 @@
       "source": "solana-mobile/solana-mobile-skills",
       "sourceType": "github"
     },
+    "magicblock": {
+      "commit": "96b112120ad42d9fde6110499712cf4cef3483b2",
+      "computedHash": "526be5607dc47a6542e2243c0566c3ffa7cb13c9e5fb8676cf07d25bcb34449c",
+      "skillPath": "skill/SKILL.md",
+      "source": "magicblock-labs/magicblock-dev-skill",
+      "sourceType": "github"
+    },
     "seeker-connect": {
       "commit": "5e9958b71a0dd54904eeafc429ac176bf574108d",
       "computedHash": "256e2fe055781d9c8352443e266d197f9d254f278128baec46dd14c30f1c0fc1",

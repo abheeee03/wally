@@ -98,6 +98,14 @@ function RootNavigator() {
       </Stack.Protected>
       <Stack.Protected guard={hasAccess}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="play/drone-defense"
+          options={{
+            animation: 'fade',
+            gestureEnabled: false,
+            headerShown: false,
+          }}
+        />
       </Stack.Protected>
     </Stack>
   )

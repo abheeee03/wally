@@ -32,6 +32,12 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="battle"
+        options={{
+          title: 'Play',
+        }}
+      />
+      <Tabs.Screen
         name="expressions"
         options={{
           href: null,
