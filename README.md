@@ -11,7 +11,7 @@ _Built for the **Solana Mobile × CoinGecko API Long Tail Hackathon** (Solana Mo
 <table>
   <tr>
     <td width="50%" align="center">
-      <a href="https://github.com/abheeee03/wally/releases/tag/dev"><strong>Download APK →</strong></a>
+      <a href="https://github.com/abheeee03/wally/releases/tag/v11"><strong>Download APK →</strong></a>
     </td>
     <td width="50%" align="center">
       <a href="https://youtu.be/JGKJhcVj3qM"><strong>Watch Demo →</strong></a>
@@ -271,6 +271,10 @@ npm run typecheck
 <p align="left">
   <img src="./app/assets/images/CGAPI-Lockup-Dark-Mode.png" alt="Powered by CoinGecko API" height="28" /><br />
   Market, on-chain wallet, pool, holder, and news data powered by <strong>CoinGecko API</strong>.
+</p>
+
+<p align="left">
+  Real-time private gameplay, TEE access control, verifiable randomness, session keys, and post-undelegate L1 settlement in <strong>Drone Defense</strong> powered by <a href="https://www.magicblock.gg/"><strong>MagicBlock</strong></a> (Ephemeral Rollups SDK).
 </p>
 
 Licensed under the [Apache License 2.0](./LICENSE).
